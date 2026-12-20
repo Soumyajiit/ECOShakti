@@ -1,0 +1,273 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createApp } = require('../app');
+
+const TEST_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+async function startTestServer(overrides = {}) {
+  const { app, store, simulatorManager } = await createApp({
+    NODE_ENV: 'test',
+    JWT_SECRET: TEST_SECRET,
+    SQLITE_PATH: ':memory:',
+    MONGO_URI: '',
+    SEED_DEMO_USER: 'true',
+    apiRateMax: 1000,
+    authRateMax: 100,
+    ...overrides,
+  });
+
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  return {
+    baseUrl,
+    store,
+    simulatorManager,
+    async close() {
+      simulatorManager.stopAll();
+      await new Promise((resolve) => server.close(resolve));
+      await store.close();
+    },
+  };
+}
+
+test('security headers, auth guard, registration validation, and login flow', async () => {
+  const ctx = await startTestServer();
+  try {
+    const health = await fetch(`${ctx.baseUrl}/api/health`);
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('x-frame-options'), 'DENY');
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(health.headers.get('x-powered-by'), null);
+
+    const unauth = await fetch(`${ctx.baseUrl}/api/appliances`);
+    assert.equal(unauth.status, 401);
+
+    const weakReg = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Test User', email: 'test@example.com', password: 'weak' }),
+    });
+    assert.equal(weakReg.status, 400);
+
+    const reg = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ananya Sen', email: 'ananya@example.com', password: 'SolarPower2026' }),
+    });
+    assert.equal(reg.status, 201);
+    const regBody = await reg.json();
+    assert.ok(regBody.token);
+    assert.equal(regBody.user.email, 'ananya@example.com');
+
+    const me = await fetch(`${ctx.baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${regBody.token}` },
+    });
+    assert.equal(me.status, 200);
+    const meBody = await me.json();
+    assert.equal(meBody.user.name, 'Ananya Sen');
+
+    const badLogin = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'ananya@example.com', password: 'WrongPassword1' }),
+    });
+    assert.equal(badLogin.status, 401);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('appliance CRUD, simulator fault injection, and single-use SSE stream ticket', async () => {
+  const ctx = await startTestServer();
+  try {
+    const login = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'demo@ecoshakti.local', password: 'EcoDemo2026!' }),
+    });
+    assert.equal(login.status, 200);
+    const { token } = await login.json();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    const createRes = await fetch(`${ctx.baseUrl}/api/appliances`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ name: 'Electric Kettle', power: 1500, category: 'Kitchen', priority: 'sheddable', isOn: true }),
+    });
+    assert.equal(createRes.status, 201);
+    const { appliance } = await createRes.json();
+    assert.equal(appliance.isOn, true);
+
+    const faultRes = await fetch(`${ctx.baseUrl}/api/telemetry/simulator`, {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({ faultCode: 'grid_outage' }),
+    });
+    assert.equal(faultRes.status, 200);
+    const faultSnapshot = await faultRes.json();
+    assert.equal(faultSnapshot.frame.gridStatus, 'Islanded');
+
+    const appsAfter = await fetch(`${ctx.baseUrl}/api/appliances`, { headers: authHeaders }).then((r) => r.json());
+    const kettleAfter = appsAfter.appliances.find((a) => a.id === appliance.id);
+    assert.equal(kettleAfter.isOn, false, 'sheddable appliance should be shed on grid outage');
+
+    const delRes = await fetch(`${ctx.baseUrl}/api/appliances/${appliance.id}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    assert.equal(delRes.status, 200);
+
+    const ticketRes = await fetch(`${ctx.baseUrl}/api/telemetry/stream-ticket`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    const { ticket } = await ticketRes.json();
+    assert.ok(ticket);
+
+    const ac = new AbortController();
+    const streamRes = await fetch(`${ctx.baseUrl}/api/telemetry/stream?ticket=${ticket}`, { signal: ac.signal });
+    assert.equal(streamRes.status, 200);
+    ac.abort();
+
+    const reuseRes = await fetch(`${ctx.baseUrl}/api/telemetry/stream?ticket=${ticket}`);
+    assert.equal(reuseRes.status, 401);
+
+    const histRes = await fetch(`${ctx.baseUrl}/api/analytics/history`, { headers: authHeaders }).then((r) => r.json());
+    assert.equal(histRes.days.length, 7);
+    const econRes = await fetch(`${ctx.baseUrl}/api/analytics/economy`, { headers: authHeaders }).then((r) => r.json());
+    assert.equal(econRes.months.length, 6);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('multi-user isolation: telemetry, faults, alerts, and appliances never leak across accounts', async () => {
+  const ctx = await startTestServer();
+  try {
+    const regA = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'User Alpha', email: 'alpha@example.com', password: 'AlphaUser2026' }),
+    }).then((r) => r.json());
+
+    const regB = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'User Beta', email: 'beta@example.com', password: 'BetaUser2026' }),
+    }).then((r) => r.json());
+
+    const headersA = { 'Content-Type': 'application/json', Authorization: `Bearer ${regA.token}` };
+    const headersB = { 'Content-Type': 'application/json', Authorization: `Bearer ${regB.token}` };
+
+    // User A creates a 3000 W load and turns it ON, then injects grid_outage + load spike
+    const appARes = await fetch(`${ctx.baseUrl}/api/appliances`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ name: 'EV Charger', power: 3000, category: 'Backup', priority: 'essential', isOn: true }),
+    }).then((r) => r.json());
+
+    // User B turns ON a 1450 W sheddable AC
+    const appsB = await fetch(`${ctx.baseUrl}/api/appliances`, { headers: headersB }).then((r) => r.json());
+    const acB = appsB.appliances.find((a) => a.name.includes('Air Conditioner'));
+    await fetch(`${ctx.baseUrl}/api/appliances/${acB.id}`, {
+      method: 'PATCH',
+      headers: headersB,
+      body: JSON.stringify({ isOn: true }),
+    });
+
+    // User A triggers grid_outage and weather overcast
+    await fetch(`${ctx.baseUrl}/api/telemetry/simulator`, {
+      method: 'PATCH',
+      headers: headersA,
+      body: JSON.stringify({ faultCode: 'grid_outage', weather: 'overcast' }),
+    });
+
+    // User A cannot delete User B's appliance
+    const crossDelete = await fetch(`${ctx.baseUrl}/api/appliances/${acB.id}`, {
+      method: 'DELETE',
+      headers: headersA,
+    });
+    assert.equal(crossDelete.status, 404);
+
+    // Check User A vs User B snapshots
+    const snapA = await fetch(`${ctx.baseUrl}/api/telemetry/snapshot`, { headers: headersA }).then((r) => r.json());
+    const snapB = await fetch(`${ctx.baseUrl}/api/telemetry/snapshot`, { headers: headersB }).then((r) => r.json());
+
+    assert.equal(snapA.config.faultCode, 'grid_outage');
+    assert.equal(snapA.config.weather, 'overcast');
+    assert.equal(snapB.config.faultCode, 'none');
+    assert.equal(snapB.config.weather, 'clear');
+
+    // User A's appliance load includes EV Charger (3000W); User B's does not
+    assert.ok(snapA.frame.applianceLoadW >= 3000);
+    assert.ok(snapB.frame.applianceLoadW < 2500);
+    assert.notEqual(appARes.appliance.id, acB.id);
+
+    // User B must not see User A's outage alert, and User B's AC must remain ON
+    assert.equal(snapB.alerts.some((a) => a.code === 'FAULT_GRID_OUTAGE'), false);
+    assert.equal(snapA.alerts.some((a) => a.code === 'FAULT_GRID_OUTAGE'), true);
+
+    const appsBAfter = await fetch(`${ctx.baseUrl}/api/appliances`, { headers: headersB }).then((r) => r.json());
+    assert.equal(appsBAfter.appliances.find((a) => a.id === acB.id).isOn, true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('CORS allows same-origin POST login in production and rejects untrusted origins', async () => {
+  const prodCtx = await startTestServer({
+    NODE_ENV: 'production',
+    CORS_ORIGINS: 'http://localhost:3000',
+  });
+  try {
+    const sameOriginLogin = await fetch(`${prodCtx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: prodCtx.baseUrl,
+      },
+      body: JSON.stringify({ email: 'demo@ecoshakti.local', password: 'EcoDemo2026!' }),
+    });
+    assert.equal(sameOriginLogin.status, 200);
+    const loginBody = await sameOriginLogin.json();
+    assert.ok(loginBody.token);
+    assert.equal(sameOriginLogin.headers.get('access-control-allow-origin'), prodCtx.baseUrl);
+
+    const untrustedOrigin = await fetch(`${prodCtx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://evil.example.com',
+      },
+      body: JSON.stringify({ email: 'demo@ecoshakti.local', password: 'EcoDemo2026!' }),
+    });
+    assert.equal(untrustedOrigin.status, 403);
+    const errBody = await untrustedOrigin.json();
+    assert.equal(errBody.msg, 'Origin not allowed by CORS policy');
+  } finally {
+    await prodCtx.close();
+  }
+});
+
+test('CORS allows loopback dev ports in non-production mode', async () => {
+  const devCtx = await startTestServer({
+    NODE_ENV: 'development',
+    CORS_ORIGINS: 'http://localhost:3000',
+  });
+  try {
+    const altPortRes = await fetch(`${devCtx.baseUrl}/api/health`, {
+      headers: { Origin: 'http://localhost:3001' },
+    });
+    assert.equal(altPortRes.status, 200);
+    assert.equal(altPortRes.headers.get('access-control-allow-origin'), 'http://localhost:3001');
+  } finally {
+    await devCtx.close();
+  }
+});

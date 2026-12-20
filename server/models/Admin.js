@@ -1,35 +1,42 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const UserSchema = new mongoose.Schema({
+const UserSchema = new mongoose.Schema(
+  {
     name: {
-        type: String,
-        required: true,
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 60,
     },
     email: {
-        type: String,
-        required: true,
-        unique: true,
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
     },
     password: {
-        type: String,
-        required: true,
+      type: String,
+      required: true,
+      select: false,
     },
-    date: {
-        type: Date,
-        default: Date.now,
+    role: {
+      type: String,
+      enum: ['operator', 'admin'],
+      default: 'operator',
     },
+  },
+  { timestamps: true }
+);
+
+UserSchema.pre('save', async function hashPassword() {
+  if (!this.isModified('password')) return;
+  // Avoid double-hashing if a pre-computed bcrypt hash is passed
+  if (typeof this.password === 'string' && this.password.startsWith('$2')) return;
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(this.password, salt);
 });
 
-// Hash password before saving the user to the database
-UserSchema.pre('save', async function (next) {
-    if (!this.isModified('password')) {
-        return next();
-    }
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-});
-
-module.exports = mongoose.model('user', UserSchema);
-
+module.exports = mongoose.models.user || mongoose.model('user', UserSchema);

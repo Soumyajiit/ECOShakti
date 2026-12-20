@@ -1,8 +1,22 @@
 # Dependencies
-server/node_modules
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Production build
+client/build/
 
 # Environment variables and secrets
+.env
+client/.env
 server/.env
+*.env.local
+
+# Local database & data files
+server/data/
+*.db
+*.sqlite
+*.sqlite3*
 
 # Logs
 *.log

@@ -1,93 +1,98 @@
-const User = require('../models/Admin');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { validateRegisterInput, validateLoginInput } = require('../utils/validators');
+const { signAccessToken } = require('../middleware/auth');
 
-exports.register = async (req, res) => {
-    const { name, email, password } = req.body;
+const DEFAULT_APPLIANCES = [
+  { name: 'Refrigerator (Inverter)', power: 180, category: 'Kitchen', priority: 'essential', isOn: true },
+  { name: 'Ceiling Fans (x3)', power: 210, category: 'Cooling', priority: 'essential', isOn: true },
+  { name: 'LED Home Lighting', power: 95, category: 'Lighting', priority: 'essential', isOn: true },
+  { name: 'Wi-Fi Router & Workstation', power: 140, category: 'Computing', priority: 'essential', isOn: true },
+  { name: 'Air Conditioner (1.5 Ton)', power: 1450, category: 'Cooling', priority: 'sheddable', isOn: false },
+  { name: 'Water Pump (0.5 HP)', power: 420, category: 'Backup', priority: 'sheddable', isOn: false },
+];
 
+async function seedUserAppliancesIfEmpty(store, userId) {
+  const existing = await store.listAppliances(userId);
+  if (existing.length > 0) return;
+  for (const app of DEFAULT_APPLIANCES) {
+    await store.createAppliance(userId, app);
+  }
+}
+
+function createAuthController(store, config) {
+  async function register(req, res, next) {
     try {
-        // 1. Check if user already exists
-        let user = await User.findOne({ email });
-        if (user) {
-            return res.status(400).json({ msg: 'User already exists' });
-        }
+      const { error, value } = validateRegisterInput(req.body);
+      if (error) {
+        return res.status(400).json({ msg: error });
+      }
 
-        // 2. Create a new user instance
-        user = new User({
-            name,
-            email,
-            password,
-        });
+      const existing = await store.findUserByEmail(value.email);
+      if (existing) {
+        return res.status(409).json({ msg: 'An account with this email already exists.' });
+      }
 
-        // 3. Save the user (password will be hashed by the 'pre-save' hook in User.js)
-        await user.save();
+      const passwordHash = await bcrypt.hash(value.password, 12);
+      const user = await store.createUser({
+        name: value.name,
+        email: value.email,
+        passwordHash,
+        role: 'operator',
+      });
 
-        // 4. Create JWT payload
-        const payload = {
-            user: {
-                id: user.id,
-            },
-        };
+      await seedUserAppliancesIfEmpty(store, user.id);
 
-        // 5. Sign the token and send it back
-        jwt.sign(
-            payload,
-            process.env.JWT_SECRET,
-            { expiresIn: '5h' }, // Token expires in 5 hours
-            (err, token) => {
-                if (err) throw err;
-                // THE CHANGE IS HERE: Send user info with the token
-                res.json({
-                    token,
-                    user: { name: user.name, email: user.email }
-                });
-            }
-        );
+      const token = signAccessToken(user, config);
+      return res.status(201).json({
+        token,
+        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      });
     } catch (err) {
-        console.error(err.message);
-        res.status(500).send('Server error');
+      return next(err);
     }
-};
+  }
 
-exports.login = async (req, res) => {
-    const { email, password } = req.body;
-
+  async function login(req, res, next) {
     try {
-        // 1. Check if user exists
-        let user = await User.findOne({ email });
-        if (!user) {
-            return res.status(400).json({ msg: 'Invalid credentials' });
-        }
+      const { error, value } = validateLoginInput(req.body);
+      if (error) {
+        return res.status(400).json({ msg: error });
+      }
 
-        // 2. Compare submitted password with hashed password in DB
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) {
-            return res.status(400).json({ msg: 'Invalid credentials' });
-        }
+      const user = await store.findUserByEmail(value.email);
+      if (!user) {
+        return res.status(401).json({ msg: 'Invalid email or password.' });
+      }
 
-        // 3. Create JWT payload
-        const payload = {
-            user: {
-                id: user.id,
-            },
-        };
+      const isMatch = await bcrypt.compare(value.password, user.passwordHash);
+      if (!isMatch) {
+        return res.status(401).json({ msg: 'Invalid email or password.' });
+      }
 
-        // 4. Sign the token and send it back
-        jwt.sign(
-            payload,
-            process.env.JWT_SECRET,
-            { expiresIn: '5h' },
-            (err, token) => {
-                if (err) throw err;
-                // THE CHANGE IS HERE: Send user info with the token
-                res.json({
-                    token,
-                    user: { name: user.name, email: user.email }
-                });
-            }
-        );
+      await seedUserAppliancesIfEmpty(store, user.id);
+
+      const token = signAccessToken(user, config);
+      return res.json({
+        token,
+        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      });
     } catch (err) {
-        console.error(err.message);
-        res.status(500).send('Server error');
+      return next(err);
     }
-};
+  }
+
+  async function me(req, res) {
+    return res.json({
+      user: {
+        id: req.user.id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+      },
+    });
+  }
+
+  return { register, login, me };
+}
+
+module.exports = { createAuthController, seedUserAppliancesIfEmpty, DEFAULT_APPLIANCES };

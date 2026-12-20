@@ -1,64 +1,57 @@
-# Eco Shakti: Solar Power Dashboard ☀️
+# ECOShakti — Smart Microgrid & Solar Energy Management System
 
-This is a web app to track your home's solar panel energy. It shows you how much power you're making, using, and saving in real-time.
-
-**See it live:** `https://eco-shakti.netlify.app/`
-
-
+ECOShakti is a full-stack solar microgrid monitoring, battery management, and hardware-twin telemetry platform. Because physical IoT sensors are not yet attached, the backend includes a continuous **physics-based Hardware Twin Simulator** that models diurnal solar irradiance, dual PV strings, thermal derating, LiFePO₄ battery charge/discharge dynamics, smart appliance load coupling, and selectable fault scenarios.
 
 ---
 
-## What it Does
+## Key Capabilities
 
-* **Live Dashboard:** See your solar generation, home energy use, and battery level at a glance.
-* **Cool Charts:** Watch your energy trends over the day with easy-to-read charts.
-* **Smart Alerts:** Get notified if the system detects a problem or an unusual energy spike.
-* **Track Savings:** See an estimate of how much money you've saved each month.
-* **Appliance Control:** List your home appliances to track their energy consumption.
-
----
-
-## Tech Used
-
-* **Frontend (what you see):** React
-* **Backend (the engine):** Node.js, Express, MongoDB
+* **Live Telemetry Streaming (SSE):** Real-time updates pushed over Server-Sent Events using single-use, short-lived stream tickets.
+* **Physics-Based Hardware Twin:**
+  * 4.0 kWp dual-string Solar PV array + 5 kVA Hybrid Inverter + 10 kWh LiFePO₄ Battery (BESS) + 230V/50Hz Grid.
+  * Weather presets (`Clear Sky`, `Partly Cloudy`, `Monsoon Overcast`, `Heatwave Derating`), simulation speed (`1x`–`1200x`), and time-of-day jumps.
+  * Live fault injection for demos (`PV String Degradation`, `Inverter Over-Temperature`, `Phantom Load Spike`, `Battery BMS Current Limit`, `Utility Grid Outage / Islanding`).
+* **Smart Appliance Control:** Persistent CRUD appliance list coupled directly to live load & battery C-rate, with `Essential` vs. `Sheddable` outage protection.
+* **7-Day History & Financial/Carbon Analytics:** Physics-generated daily summaries, net-metered tariff savings (INR ₹), and CO₂ avoided (kg).
+* **Security & Zero-Config Persistence:**
+  * JWT authentication (`HS256`, issuer/audience checks), `bcryptjs` (cost 12) password hashing, HTTP security headers, strict CORS, and rate limiting.
+  * Embedded parameterized SQLite (`node:sqlite`) works offline out of the box, with automatic MongoDB support when `MONGO_URI` is set in `server/.env`.
 
 ---
 
-## How to Run It on Your Computer
+## Running Locally
 
-### 1. Backend Server Setup
+### 1. Backend Setup (`server/`)
+```powershell
+cd server
+npm install
+# Copy .env.example to .env and set a random JWT_SECRET (32+ chars)
+npm start
+```
+The API runs on `http://localhost:5000`. A demo operator account is seeded automatically in development (`demo@ecoshakti.local` / `EcoDemo2026!`) and can be accessed via the **Demo Operator Login** button on the login page.
 
-1.  Open your terminal and navigate to the project folder.
+### 2. Frontend Setup (`client/`)
+In a separate terminal:
+```powershell
+cd client
+npm install
+npm start
+```
+Open `http://localhost:3000` in your browser.
 
-2.  Install the necessary code packages:
-    ```sh
-    npm install
-    ```
+### Single-Server Production Mode
+Build the frontend once (`cd client; npm run build`) and run `server/` with `NODE_ENV=production` to serve both the API and React SPA from `http://localhost:5000`.
 
-3.  Create a file named `.env` and paste this in, filling in your details:
-    ```
-    MONGO_URI=your_database_link
-    PORT=5000
-    ```
+---
 
-4.  Start the server:
-    ```sh
-    npm start
-    ```
+## Automated Tests
 
-### 2. Frontend App Setup
+```powershell
+# Backend unit & API integration tests
+cd server
+npm test
 
-1.  Open a **new** terminal window and navigate to the same project folder.
-
-2.  Install the packages:
-    ```sh
-    npm install
-    ```
-
-3.  Start the app:
-    ```sh
-    npm start
-    ```
-
-The app should now be running in your web browser!
+# Frontend component tests
+cd client
+$env:CI="true"; npm test -- --watchAll=false
+```

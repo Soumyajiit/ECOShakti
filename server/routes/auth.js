@@ -1,14 +1,13 @@
 const express = require('express');
-const router = express.Router();
-const { register, login } = require('../controllers/authController');
 
-// @route   POST api/auth/register
-// @desc    Register a new user
-router.post('/register', register);
+function createAuthRoutes({ authController, requireAuth, authRateLimiter }) {
+  const router = express.Router();
 
-// @route   POST api/auth/login
-// @desc    Authenticate user & get token
-router.post('/login', login);
+  router.post('/register', authRateLimiter, authController.register);
+  router.post('/login', authRateLimiter, authController.login);
+  router.get('/me', requireAuth, authController.me);
 
-module.exports = router;
+  return router;
+}
 
+module.exports = createAuthRoutes;

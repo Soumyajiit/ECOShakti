@@ -1,45 +1,28 @@
-const express = require('express');
-const mongoose = require('mongoose');
-const cors = require('cors'); // Re-enabled the cors package
 require('dotenv').config();
-const authRoutes = require('./routes/auth');
+const { createApp } = require('./app');
 
-const app = express();
-const PORT = process.env.PORT || 5000;
+async function startServer() {
+  const { app, config, store, simulatorManager } = await createApp();
+  simulatorManager.startAll();
 
+  const server = app.listen(config.port, '0.0.0.0', () => {
+    console.log(`[server] ECOShakti API running on http://localhost:${config.port} (${config.nodeEnv})`);
+  });
 
-// --- ROBUST CORS CONFIGURATION ---
-const corsOptions = {
-  origin: "https://eco-shakti.netlify.app",
-  methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
-  credentials: true,
-  optionsSuccessStatus: 204
-};
-
-app.use(cors(corsOptions));
-// --- END OF CORS CONFIGURATION ---
-
-
-app.use(express.json());
-
-// Health check / Wake-up route
-app.get('/api/health', (req, res) => {
-  res.status(200).send({ status: 'awake' });
-});
-
-// Routes
-app.use('/api/auth', authRoutes);
-
-// Database Connection
-mongoose.connect(process.env.MONGO_URI)
-    .then(() => {
-        console.log('MongoDB connected...');
-        // Add '0.0.0.0' to listen on all available network interfaces
-        app.listen(PORT, '0.0.0.0', () => {
-            console.log(`Server running on port ${PORT}`);
-        });
-    })
-    .catch(err => {
-        console.error("Could not connect to MongoDB:", err.message);
-        process.exit(1);
+  const shutdown = async () => {
+    console.log('[server] Shutting down gracefully...');
+    simulatorManager.stopAll();
+    server.close(async () => {
+      await store.close?.();
+      process.exit(0);
     });
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+startServer().catch((err) => {
+  console.error('[server] Fatal startup error:', err.message);
+  process.exit(1);
+});
