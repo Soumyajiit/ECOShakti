@@ -271,3 +271,25 @@ test('CORS allows loopback dev ports in non-production mode', async () => {
     await devCtx.close();
   }
 });
+
+test('CORS allows hosted Netlify origin by default in production', async () => {
+  const prevCors = process.env.CORS_ORIGINS;
+  delete process.env.CORS_ORIGINS;
+  const prodCtx = await startTestServer({ NODE_ENV: 'production' });
+  try {
+    const preflight = await fetch(`${prodCtx.baseUrl}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://eco-shakti.netlify.app',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Content-Type',
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://eco-shakti.netlify.app');
+    assert.equal(preflight.headers.get('cross-origin-resource-policy'), 'cross-origin');
+  } finally {
+    if (prevCors !== undefined) process.env.CORS_ORIGINS = prevCors;
+    await prodCtx.close();
+  }
+});

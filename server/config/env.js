@@ -22,7 +22,7 @@ function loadConfig(overrides = {}) {
   const rawOrigins =
     overrides.CORS_ORIGINS ??
     process.env.CORS_ORIGINS ??
-    'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5000,http://127.0.0.1:5000';
+    'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5000,http://127.0.0.1:5000,https://eco-shakti.netlify.app';
   const corsOrigins = rawOrigins
     .split(',')
     .map((origin) => origin.trim())
