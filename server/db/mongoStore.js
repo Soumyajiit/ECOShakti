@@ -207,24 +207,32 @@ class MongoStore {
 
   async listAlerts(userId, limit = 50) {
     const docs = await Alert.find({ userId }).sort({ createdAt: -1 }).limit(limit).lean();
-    return docs.map((d) => ({
-      id: d._id.toString(),
-      userId: d.userId.toString(),
-      title: d.title,
-      message: d.message,
-      severity: d.severity,
-      source: d.source,
-      code: d.code,
-      acknowledged: d.acknowledged,
-      createdAt: d.createdAt?.toISOString(),
-    }));
+    const seenActiveCodes = new Set();
+    const deduped = [];
+    for (const d of docs) {
+      if (!d.acknowledged && d.code) {
+        if (seenActiveCodes.has(d.code)) continue;
+        seenActiveCodes.add(d.code);
+      }
+      deduped.push({
+        id: d._id.toString(),
+        userId: d.userId.toString(),
+        title: d.title,
+        message: d.message,
+        severity: d.severity,
+        source: d.source,
+        code: d.code,
+        acknowledged: d.acknowledged,
+        createdAt: d.createdAt?.toISOString(),
+      });
+    }
+    return deduped;
   }
 
   async createAlert({ userId, title, message, severity = 'info', source = 'simulator', code = null }) {
     if (code) {
-      const twoMinsAgo = new Date(Date.now() - 120_000);
-      const recent = await Alert.findOne({ userId, code, acknowledged: false, createdAt: { $gte: twoMinsAgo } });
-      if (recent) return null;
+      const active = await Alert.findOne({ userId, code, acknowledged: false });
+      if (active) return null;
     }
     const doc = await Alert.create({ userId, title, message, severity, source, code });
     return {

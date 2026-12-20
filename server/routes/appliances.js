@@ -23,7 +23,7 @@ function createApplianceRoutes({ store, simulatorManager, requireAuth }) {
       }
       const appliance = await store.createAppliance(req.user.id, value);
       const sim = await simulatorManager.getSimulator(req.user.id);
-      await sim.tick();
+      await sim.tick({ force: true });
       return res.status(201).json({ appliance });
     } catch (err) {
       return next(err);
@@ -45,7 +45,7 @@ function createApplianceRoutes({ store, simulatorManager, requireAuth }) {
         return res.status(404).json({ msg: 'Appliance not found.' });
       }
       const sim = await simulatorManager.getSimulator(req.user.id);
-      await sim.tick();
+      await sim.tick({ force: true });
       return res.json({ appliance });
     } catch (err) {
       return next(err);
@@ -59,7 +59,7 @@ function createApplianceRoutes({ store, simulatorManager, requireAuth }) {
         return res.status(404).json({ msg: 'Appliance not found.' });
       }
       const sim = await simulatorManager.getSimulator(req.user.id);
-      await sim.tick();
+      await sim.tick({ force: true });
       return res.json({ deleted: true });
     } catch (err) {
       return next(err);

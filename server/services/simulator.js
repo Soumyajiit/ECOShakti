@@ -73,6 +73,7 @@ class MicrogridSimulator extends EventEmitter {
     this.indiaSolarService = indiaSolarService;
     this.indiaTelemetry = null;
     this.timer = null;
+    this._tickPromise = null;
 
     const istNow = getIstClockParts();
     this.simDate = istNow.dateStr;
@@ -618,7 +619,18 @@ class MicrogridSimulator extends EventEmitter {
     }
   }
 
-  async tick() {
+  async tick({ force = false } = {}) {
+    if (this._tickPromise) {
+      if (!force) return null;
+      await this._tickPromise.catch(() => null);
+    }
+    this._tickPromise = this._runTick().finally(() => {
+      this._tickPromise = null;
+    });
+    return this._tickPromise;
+  }
+
+  async _runTick() {
     if (this.isPaused) return null;
 
     const realSeconds = this.tickIntervalMs / 1000;
@@ -841,7 +853,7 @@ class MicrogridSimulator extends EventEmitter {
 
     const wasPaused = this.isPaused;
     this.isPaused = false;
-    const snapshot = await this.tick();
+    const snapshot = await this.tick({ force: true });
     this.isPaused = wasPaused;
     return snapshot;
   }

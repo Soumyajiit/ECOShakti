@@ -122,6 +122,77 @@ function parseOpenMeteoResponse(json) {
   };
 }
 
+function parseMetNoResponse(json, site) {
+  const series = json?.properties?.timeseries;
+  if (!Array.isArray(series) || series.length === 0) return null;
+
+  const byDate = new Map();
+  let current = null;
+
+  for (const item of series) {
+    const dt = new Date(item.time);
+    if (Number.isNaN(dt.getTime())) continue;
+    const istParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: site.timezone || 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hour12: false,
+    }).formatToParts(dt);
+    const map = Object.fromEntries(istParts.map((p) => [p.type, p.value]));
+    const dateStr = `${map.year}-${map.month}-${map.day}`;
+    const hour = Number(map.hour) % 24;
+    const details = item.data?.instant?.details || {};
+    const ambientTempC = Number(details.air_temperature ?? 26);
+    const cloudCoverPct = Number(details.cloud_area_fraction ?? 0);
+
+    // Kasten-Czeplak cloud-attenuated solar irradiance curve for Bhadla latitude
+    const minuteOfDay = hour * 60 + 30;
+    const sunrise = 345;
+    const sunset = 1095;
+    let irradianceWm2 = 0;
+    if (minuteOfDay > sunrise && minuteOfDay < sunset) {
+      const solarRatio = Math.sin((Math.PI * (minuteOfDay - sunrise)) / (sunset - sunrise));
+      const clearSkyWm2 = 980 * Math.pow(Math.max(0, solarRatio), 1.35);
+      const cloudFrac = Math.max(0, Math.min(1, cloudCoverPct / 100));
+      const transmittance = Math.max(0.18, 1 - 0.75 * Math.pow(cloudFrac, 3.4));
+      irradianceWm2 = Math.round(clearSkyWm2 * transmittance);
+    }
+
+    if (!current) {
+      current = {
+        time: item.time,
+        irradianceWm2,
+        tiltedIrradianceWm2: irradianceWm2,
+        dniWm2: Math.round(irradianceWm2 * 0.78),
+        ambientTempC,
+        cloudCoverPct,
+      };
+    }
+
+    if (!byDate.has(dateStr)) byDate.set(dateStr, []);
+    byDate.get(dateStr).push({
+      hour,
+      irradianceWm2,
+      directWm2: Math.round(irradianceWm2 * 0.75),
+      diffuseWm2: Math.round(irradianceWm2 * 0.25),
+      ambientTempC,
+      cloudCoverPct,
+    });
+  }
+
+  const dates = Array.from(byDate.keys()).sort();
+  if (dates.length === 0) return null;
+  const todayDate = dates[0];
+  return {
+    todayDate,
+    current,
+    todayHours: byDate.get(todayDate) || [],
+    pastDays: [],
+  };
+}
+
 class IndiaSolarService {
   constructor({
     enabled = true,
@@ -166,15 +237,20 @@ class IndiaSolarService {
 
   async _fetchOpenMeteoWithFallback() {
     const urls = [
-      { label: 'open-meteo-forecast', url: buildOpenMeteoUrl(this.site, { pastDays: 7 }) },
-      { label: 'open-meteo-satellite-seamless', url: buildOpenMeteoUrl(this.site, { model: 'satellite_radiation_seamless', pastDays: 1 }) },
+      { label: 'open-meteo-forecast', url: buildOpenMeteoUrl(this.site, { pastDays: 7 }), parser: parseOpenMeteoResponse },
+      { label: 'open-meteo-satellite-seamless', url: buildOpenMeteoUrl(this.site, { model: 'satellite_radiation_seamless', pastDays: 1 }), parser: parseOpenMeteoResponse },
+      {
+        label: 'met-no-bhadla',
+        url: `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${this.site.latitude}&lon=${this.site.longitude}`,
+        parser: (json) => parseMetNoResponse(json, this.site),
+      },
     ];
 
     let lastErr = null;
     for (const candidate of urls) {
       try {
         const json = await this._fetchWithTimeout(candidate.url, true);
-        const parsed = parseOpenMeteoResponse(json);
+        const parsed = candidate.parser(json);
         if (parsed) {
           return { provider: candidate.label, data: parsed };
         }

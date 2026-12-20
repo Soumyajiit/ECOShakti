@@ -255,25 +255,34 @@ class SqliteStore {
     const rows = this.db
       .prepare('SELECT id, user_id, title, message, severity, source, code, acknowledged, created_at FROM alerts WHERE user_id = ? ORDER BY created_at DESC LIMIT ?')
       .all(userId, limit);
-    return rows.map((r) => ({
-      id: r.id,
-      userId: r.user_id,
-      title: r.title,
-      message: r.message,
-      severity: r.severity,
-      source: r.source,
-      code: r.code,
-      acknowledged: Boolean(r.acknowledged),
-      createdAt: r.created_at,
-    }));
+    const seenActiveCodes = new Set();
+    const deduped = [];
+    for (const r of rows) {
+      if (!r.acknowledged && r.code) {
+        if (seenActiveCodes.has(r.code)) continue;
+        seenActiveCodes.add(r.code);
+      }
+      deduped.push({
+        id: r.id,
+        userId: r.user_id,
+        title: r.title,
+        message: r.message,
+        severity: r.severity,
+        source: r.source,
+        code: r.code,
+        acknowledged: Boolean(r.acknowledged),
+        createdAt: r.created_at,
+      });
+    }
+    return deduped;
   }
 
   async createAlert({ userId, title, message, severity = 'info', source = 'simulator', code = null }) {
     if (code) {
-      const recent = this.db
-        .prepare('SELECT id, created_at FROM alerts WHERE user_id = ? AND code = ? AND acknowledged = 0 ORDER BY created_at DESC LIMIT 1')
+      const active = this.db
+        .prepare('SELECT id FROM alerts WHERE user_id = ? AND code = ? AND acknowledged = 0 LIMIT 1')
         .get(userId, code);
-      if (recent && Date.now() - Date.parse(recent.created_at) < 120_000) {
+      if (active) {
         return null;
       }
     }

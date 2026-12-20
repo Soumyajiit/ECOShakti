@@ -73,7 +73,14 @@ export function useTelemetryStream(enabled) {
           if (cancelled) return;
           try {
             const newAlert = JSON.parse(event.data);
-            setAlerts((prev) => [newAlert, ...prev.filter((a) => a.id !== newAlert.id)].slice(0, 50));
+            setAlerts((prev) => {
+              const filtered = prev.filter(
+                (a) =>
+                  a.id !== newAlert.id &&
+                  !(newAlert.code && !a.acknowledged && a.code === newAlert.code)
+              );
+              return [newAlert, ...filtered].slice(0, 50);
+            });
           } catch {
             // Ignore malformed alert payload
           }

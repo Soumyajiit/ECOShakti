@@ -293,3 +293,33 @@ test('CORS allows hosted Netlify origin by default in production', async () => {
     await prodCtx.close();
   }
 });
+
+test('concurrent fault ticks never create cloned unacknowledged alerts', async () => {
+  const ctx = await startTestServer();
+  try {
+    const login = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'demo@ecoshakti.local', password: 'EcoDemo2026!' }),
+    }).then((r) => r.json());
+
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` };
+    const sim = await ctx.simulatorManager.getSimulator(login.user.id);
+
+    await Promise.all([
+      fetch(`${ctx.baseUrl}/api/telemetry/simulator`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ faultCode: 'bms_cell_imbalance' }),
+      }),
+      sim.tick({ force: true }),
+      sim.tick(),
+    ]);
+
+    const alertsRes = await fetch(`${ctx.baseUrl}/api/alerts`, { headers }).then((r) => r.json());
+    const bmsAlerts = alertsRes.alerts.filter((a) => a.code === 'FAULT_BMS_LIMIT' && !a.acknowledged);
+    assert.equal(bmsAlerts.length, 1);
+  } finally {
+    await ctx.close();
+  }
+});
