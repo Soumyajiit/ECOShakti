@@ -39,11 +39,29 @@ function formatHHMM(minuteOfDay) {
   return `${hh}:${mm}`;
 }
 
+function getIstClockParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const second = Number(map.second);
+  return {
+    dateStr: `${map.year}-${map.month}-${map.day}`,
+    minuteOfDay: hour * 60 + minute + second / 60,
+  };
+}
+
 function getLocalDateString(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return getIstClockParts(date).dateStr;
 }
 
 class MicrogridSimulator extends EventEmitter {
@@ -56,10 +74,10 @@ class MicrogridSimulator extends EventEmitter {
     this.indiaTelemetry = null;
     this.timer = null;
 
-    const now = new Date();
-    this.simDate = getLocalDateString(now);
-    this.simMinuteOfDay = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-    this.timeScale = 60;
+    const istNow = getIstClockParts();
+    this.simDate = istNow.dateStr;
+    this.simMinuteOfDay = istNow.minuteOfDay;
+    this.timeScale = 1;
     this.weather = 'clear';
     this.faultCode = 'none';
     this.isPaused = false;
@@ -399,15 +417,15 @@ class MicrogridSimulator extends EventEmitter {
   }
 
   async _seedTodayCurveUpToNow() {
-    const now = new Date();
-    const currentMin = Math.max(30, now.getHours() * 60 + now.getMinutes());
+    const istNow = getIstClockParts();
+    const currentMin = Math.max(30, Math.floor(istNow.minuteOfDay));
     const stepMin = 30;
     const activeAppliances = await this.store.listActiveAppliancesForUser(this.userId);
     const applianceLoadW = activeAppliances.reduce((sum, a) => sum + a.power, 0);
 
     let soc = 82.0;
     let cloud = 0.96;
-    const baseMidnightMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+    const baseMidnightMs = Date.now() - Math.floor(istNow.minuteOfDay) * 60_000;
 
     this.todayTotals = { generationWh: 0, consumptionWh: 0, gridImportWh: 0, gridExportWh: 0, peakGenerationW: 0 };
 
@@ -442,6 +460,21 @@ class MicrogridSimulator extends EventEmitter {
     this.batterySoc = soc;
     this.cloudFactor = cloud;
     this.simMinuteOfDay = currentMin;
+    const latestLive = this.indiaSolarService?.resolveConditionsForMinute(currentMin, { preferCurrent: true }) || null;
+    if (latestLive) {
+      this.indiaTelemetry = {
+        siteName: latestLive.siteName,
+        provider: latestLive.provider,
+        irradianceWm2: latestLive.irradianceWm2,
+        ambientTempC: latestLive.ambientTempC,
+        cloudCoverPct: latestLive.cloudCoverPct,
+        meritRenewableMw: latestLive.meritRenewableMw,
+        meritDemandMw: latestLive.meritDemandMw,
+        meritSharePct: latestLive.meritSharePct,
+        fetchedAt: latestLive.fetchedAt,
+        mode: this.weather === 'clear' && this.faultCode === 'none' ? 'live_india' : 'modifier',
+      };
+    }
   }
 
   _simulateFullDaySummary({ date, weather, seasonalMultiplier = 1.0, notes, hourlyCurve = null }) {
@@ -621,8 +654,8 @@ class MicrogridSimulator extends EventEmitter {
     if (this.indiaSolarService) {
       await this.indiaSolarService.getLiveSnapshot().catch(() => null);
     }
-    const nowLocal = new Date();
-    const realMinuteOfDay = nowLocal.getHours() * 60 + nowLocal.getMinutes();
+    const istNow = getIstClockParts();
+    const realMinuteOfDay = Math.floor(istNow.minuteOfDay);
     const minuteDiff = Math.abs(realMinuteOfDay - this.simMinuteOfDay);
     const preferCurrent = minuteDiff <= 25 || minuteDiff >= 1415;
     const liveConditions = this.indiaSolarService?.resolveConditionsForMinute(this.simMinuteOfDay, { preferCurrent }) || null;
@@ -798,8 +831,7 @@ class MicrogridSimulator extends EventEmitter {
       }
     }
     if (jumpToTime === 'now') {
-      const now = new Date();
-      this.simMinuteOfDay = now.getHours() * 60 + now.getMinutes();
+      this.simMinuteOfDay = getIstClockParts().minuteOfDay;
     } else if (typeof jumpToTime === 'string' && /^\d{2}:\d{2}$/.test(jumpToTime)) {
       const [hh, mm] = jumpToTime.split(':').map(Number);
       if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
@@ -817,7 +849,7 @@ class MicrogridSimulator extends EventEmitter {
   async reset() {
     this.weather = 'clear';
     this.faultCode = 'none';
-    this.timeScale = 60;
+    this.timeScale = 1;
     this.isPaused = false;
     await this.store.clearTelemetryPoints(this.userId);
     await this._seedTodayCurveUpToNow();

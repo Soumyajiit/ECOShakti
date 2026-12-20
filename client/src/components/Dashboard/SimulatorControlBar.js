@@ -96,7 +96,7 @@ export default function SimulatorControlBar({ config, options, onUpdate, onReset
         <label className="sim-control">
           <span><Gauge size={14} /> Simulation Speed</span>
           <select
-            value={config?.timeScale || 60}
+            value={config?.timeScale || 1}
             disabled={busy}
             onChange={(e) => runUpdate({ timeScale: Number(e.target.value) })}
           >

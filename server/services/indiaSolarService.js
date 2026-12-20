@@ -127,7 +127,7 @@ class IndiaSolarService {
     enabled = true,
     site = DEFAULT_SITE,
     cacheTtlMs = 5 * 60_000,
-    timeoutMs = 5000,
+    timeoutMs = 7500,
     fetchImpl = globalThis.fetch,
   } = {}) {
     this.enabled = enabled;
