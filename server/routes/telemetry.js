@@ -104,8 +104,9 @@ function createTelemetryRoutes({ store, simulatorManager, requireAuth, requireSt
 
   router.patch('/simulator', requireAuth, async (req, res, next) => {
     try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
       const sim = await simulatorManager.getSimulator(req.user.id);
-      const snapshot = await sim.updateConfig(req.body || {});
+      const snapshot = await sim.updateConfig(body);
       return res.json(snapshot);
     } catch (err) {
       return next(err);

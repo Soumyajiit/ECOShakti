@@ -9,6 +9,8 @@ const {
 } = require('../utils/validators');
 const { signAccessToken } = require('../middleware/auth');
 
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 12);
+
 const DEFAULT_APPLIANCES = [
   { name: 'Refrigerator (Inverter)', power: 180, category: 'Kitchen', priority: 'essential', isOn: true },
   { name: 'Ceiling Fans (x3)', power: 210, category: 'Cooling', priority: 'essential', isOn: true },
@@ -170,6 +172,8 @@ function createAuthController(store, config, simulatorManager = null, googleVeri
 
       const user = await store.findUserByEmail(value.email);
       if (!user) {
+        // Perform dummy compare to avoid revealing whether an account exists via timing
+        await bcrypt.compare(value.password, DUMMY_PASSWORD_HASH);
         return res.status(401).json({ msg: 'Invalid email or password.' });
       }
 

@@ -934,18 +934,22 @@ class MicrogridSimulator extends EventEmitter {
 }
 
 class SimulatorManager {
-  constructor({ store, tickIntervalMs = 2000, indiaSolarService = null } = {}) {
+  constructor({ store, tickIntervalMs = 2000, indiaSolarService = null, idleTimeoutMs = 30 * 60_000 } = {}) {
     this.store = store;
     this.tickIntervalMs = tickIntervalMs;
     this.indiaSolarService = indiaSolarService;
+    this.idleTimeoutMs = idleTimeoutMs;
     this.simulators = new Map();
+    this.lastAccess = new Map();
     this.pendingInits = new Map();
     this.running = false;
+    this.cleanupTimer = null;
   }
 
   async getSimulator(userId) {
     if (!userId) throw new Error('userId is required to resolve microgrid simulator');
     if (this.simulators.has(userId)) {
+      this.lastAccess.set(userId, Date.now());
       return this.simulators.get(userId);
     }
     if (this.pendingInits.has(userId)) {
@@ -966,6 +970,7 @@ class SimulatorManager {
         sim.start();
       }
       this.simulators.set(userId, sim);
+      this.lastAccess.set(userId, Date.now());
       this.pendingInits.delete(userId);
       return sim;
     })();
@@ -974,15 +979,42 @@ class SimulatorManager {
     return initPromise;
   }
 
+  evictIdleSimulators() {
+    if (!this.idleTimeoutMs || this.idleTimeoutMs <= 0) return 0;
+    const cutoff = Date.now() - this.idleTimeoutMs;
+    let evicted = 0;
+    for (const [userId, sim] of this.simulators.entries()) {
+      const last = this.lastAccess.get(userId) || 0;
+      const hasListeners = sim.listenerCount('telemetry') > 0 || sim.listenerCount('alert') > 0;
+      if (!hasListeners && last < cutoff) {
+        sim.stop();
+        this.simulators.delete(userId);
+        this.lastAccess.delete(userId);
+        evicted += 1;
+      }
+    }
+    return evicted;
+  }
+
   startAll() {
     this.running = true;
     for (const sim of this.simulators.values()) {
       sim.start();
     }
+    if (!this.cleanupTimer && this.idleTimeoutMs > 0) {
+      this.cleanupTimer = setInterval(() => this.evictIdleSimulators(), 5 * 60_000);
+      if (typeof this.cleanupTimer.unref === 'function') {
+        this.cleanupTimer.unref();
+      }
+    }
   }
 
   stopAll() {
     this.running = false;
+    if (this.cleanupTimer) {
+      clearInterval(this.cleanupTimer);
+      this.cleanupTimer = null;
+    }
     for (const sim of this.simulators.values()) {
       sim.stop();
     }
