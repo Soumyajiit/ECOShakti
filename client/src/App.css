@@ -1360,3 +1360,113 @@ input:checked + .slider:before { transform: translateX(20px); }
   padding: 0.4rem 0.75rem;
   border-radius: 9999px;
 }
+
+/* --- OUTAGE SURVIVAL RUNTIME PREDICTOR --- */
+.survival-card {
+  border-left: 4px solid #2563EB;
+}
+.survival-card.status-caution {
+  border-left-color: #F59E0B;
+}
+.survival-card.status-critical {
+  border-left-color: #DC2626;
+}
+
+.survival-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.survival-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.survival-icon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.survival-icon-badge.safe { background: var(--accent-blue-soft); color: #1D4ED8; }
+.survival-icon-badge.caution { background: var(--accent-amber-soft); color: #92400E; }
+.survival-icon-badge.critical { background: var(--accent-red-soft); color: #991B1B; }
+
+.survival-status-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  border-radius: 9999px;
+  background: var(--accent-blue-soft);
+  color: #1E40AF;
+}
+.survival-status-pill.caution { background: var(--accent-amber-soft); color: #92400E; }
+.survival-status-pill.critical { background: var(--accent-red-soft); color: #991B1B; }
+
+.survival-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.survival-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+.survival-metric.highlight {
+  background: var(--accent-green-soft);
+  border-color: #BBF7D0;
+  color: #166534;
+}
+.survival-metric strong {
+  font-size: 1rem;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.survival-metric.highlight strong {
+  color: #14532D;
+}
+
+.survival-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.survival-shed-info {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  flex: 1;
+  min-width: 220px;
+}
+
+.gain-text {
+  color: #15803D;
+}
+
+.survival-shed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}

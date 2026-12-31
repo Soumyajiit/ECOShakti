@@ -1,6 +1,7 @@
 const express = require('express');
 const { SYSTEM_SPECS } = require('../services/simulator');
 const { computeReserveAdvisory } = require('../services/predictiveReserveService');
+const { computeSurvivalRuntime } = require('../services/survivalRuntimeService');
 
 function createAnalyticsRoutes({ store, simulatorManager, requireAuth, indiaSolarService = null }) {
   const router = express.Router();
@@ -98,6 +99,28 @@ function createAnalyticsRoutes({ store, simulatorManager, requireAuth, indiaSola
       });
 
       res.json(advisory);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/survival-runtime', async (req, res, next) => {
+    try {
+      const sim = await simulatorManager.getSimulator(req.user.id);
+      const snap = sim.getSnapshot();
+      const activeAppliances = await store.listActiveAppliancesForUser(req.user.id);
+
+      const runtime = computeSurvivalRuntime({
+        batterySoc: snap.frame?.batterySoc ?? sim.batterySoc,
+        batteryCapacityWh: snap.specs?.batteryCapacityWh ?? 10000,
+        batteryMinSoc: snap.specs?.batteryMinSoc ?? 10,
+        baseLoadW: snap.frame?.baseLoadW ?? sim.computeBaseLoadW(sim.simMinuteOfDay),
+        activeAppliances,
+        currentMinuteOfDay: sim.simMinuteOfDay,
+        solarGenerationW: snap.frame?.generationW ?? 0,
+      });
+
+      res.json(runtime);
     } catch (err) {
       next(err);
     }

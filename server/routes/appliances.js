@@ -66,6 +66,27 @@ function createApplianceRoutes({ store, simulatorManager, requireAuth }) {
     }
   });
 
+  router.post('/shed-non-essential', async (req, res, next) => {
+    try {
+      const shedCount = await store.shedSheddableAppliances(req.user.id);
+      if (shedCount > 0) {
+        await store.createAlert({
+          userId: req.user.id,
+          title: 'Survival Mode — Non-Essential Loads Shed',
+          message: `Turned off ${shedCount} sheddable appliance(s) to extend battery backup runtime.`,
+          severity: 'info',
+          source: 'survival-mode',
+          code: null,
+        });
+      }
+      const sim = await simulatorManager.getSimulator(req.user.id);
+      await sim.tick({ force: true });
+      return res.json({ shedCount });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   return router;
 }
 
