@@ -115,7 +115,7 @@ async function createApp(overrides = {}) {
     '/api/telemetry',
     createTelemetryRoutes({ store, simulatorManager, requireAuth, requireStreamAuth, issueStreamTicket })
   );
-  app.use('/api/analytics', createAnalyticsRoutes({ store, simulatorManager, requireAuth }));
+  app.use('/api/analytics', createAnalyticsRoutes({ store, simulatorManager, requireAuth, indiaSolarService }));
 
   const clientBuildDir = path.join(__dirname, '..', 'client', 'build');
   if (config.nodeEnv === 'production' && fs.existsSync(path.join(clientBuildDir, 'index.html'))) {

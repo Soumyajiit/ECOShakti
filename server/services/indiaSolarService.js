@@ -57,9 +57,10 @@ function buildOpenMeteoUrl(site, { model = null, pastDays = 0 } = {}) {
     longitude: String(site.longitude),
     current:
       'temperature_2m,cloud_cover,shortwave_radiation,direct_radiation,diffuse_radiation,direct_normal_irradiance,global_tilted_irradiance',
-    hourly: 'shortwave_radiation,direct_radiation,diffuse_radiation,temperature_2m,cloud_cover',
+    hourly:
+      'shortwave_radiation,direct_radiation,diffuse_radiation,temperature_2m,cloud_cover,precipitation,wind_gusts_10m,weather_code',
     timezone: site.timezone || 'Asia/Kolkata',
-    forecast_days: '1',
+    forecast_days: '2',
   });
   if (pastDays > 0) {
     params.set('past_days', String(pastDays));
@@ -93,12 +94,18 @@ function parseOpenMeteoResponse(json) {
       diffuseWm2: Number(hourly.diffuse_radiation?.[i] ?? 0),
       ambientTempC: Number(hourly.temperature_2m?.[i] ?? 26),
       cloudCoverPct: Number(hourly.cloud_cover?.[i] ?? 0),
+      precipitationMm: Number(hourly.precipitation?.[i] ?? 0),
+      windGustKmh: Number(hourly.wind_gusts_10m?.[i] ?? 0),
+      weatherCode: Number(hourly.weather_code?.[i] ?? 0),
     });
   }
 
   const dates = Array.from(byDate.keys()).sort();
   const todayDate = cur.time ? String(cur.time).split('T')[0] : dates[dates.length - 1];
   const todayHours = byDate.get(todayDate) || (dates.length > 0 ? byDate.get(dates[dates.length - 1]) : []);
+  const futureDates = dates.filter((d) => d > todayDate);
+  const tomorrowDate = futureDates[0] || null;
+  const tomorrowHours = tomorrowDate ? byDate.get(tomorrowDate) || [] : [];
 
   const pastDays = [];
   for (const d of dates) {
@@ -109,6 +116,7 @@ function parseOpenMeteoResponse(json) {
 
   return {
     todayDate,
+    tomorrowDate,
     current: {
       time: cur.time || null,
       irradianceWm2: Number(cur.shortwave_radiation ?? 0),
@@ -118,6 +126,7 @@ function parseOpenMeteoResponse(json) {
       cloudCoverPct: Number(cur.cloud_cover ?? 0),
     },
     todayHours,
+    tomorrowHours,
     pastDays,
   };
 }
@@ -422,6 +431,19 @@ class IndiaSolarService {
 
   getPastDailyCurves() {
     return this.cachedSnapshot?.openMeteo?.pastDays || [];
+  }
+
+  getTomorrowForecast() {
+    const snap = this.cachedSnapshot;
+    if (!snap?.openMeteo) return null;
+    return {
+      date: snap.openMeteo.tomorrowDate || null,
+      hours: snap.openMeteo.tomorrowHours || [],
+      todayHours: snap.openMeteo.todayHours || [],
+      siteName: snap.siteName,
+      provider: snap.provider,
+      fetchedAt: snap.fetchedAt,
+    };
   }
 }
 

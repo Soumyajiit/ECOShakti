@@ -1,7 +1,8 @@
 const express = require('express');
 const { SYSTEM_SPECS } = require('../services/simulator');
+const { computeReserveAdvisory } = require('../services/predictiveReserveService');
 
-function createAnalyticsRoutes({ store, simulatorManager, requireAuth }) {
+function createAnalyticsRoutes({ store, simulatorManager, requireAuth, indiaSolarService = null }) {
   const router = express.Router();
   router.use(requireAuth);
 
@@ -66,6 +67,37 @@ function createAnalyticsRoutes({ store, simulatorManager, requireAuth }) {
           emissionFactorKgPerKwh: SYSTEM_SPECS.gridEmissionFactorKgPerKwh,
         },
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/reserve-advisory', async (req, res, next) => {
+    try {
+      await simulatorManager.getSimulator(req.user.id);
+      if (indiaSolarService) {
+        await indiaSolarService.getLiveSnapshot().catch(() => null);
+      }
+
+      const forecast = indiaSolarService?.getTomorrowForecast() || null;
+      const days = await store.listDailySummaries(req.user.id);
+      const dailyAvgLoadKwh =
+        days.length > 0
+          ? days.reduce((sum, d) => sum + Number(d.totalConsumption || 0), 0) / days.length
+          : 10.0;
+
+      const advisory = computeReserveAdvisory({
+        tomorrowHours: forecast?.hours || [],
+        todayHours: forecast?.todayHours || [],
+        tomorrowDate: forecast?.date || null,
+        profile: req.user.profile || {},
+        dailyAvgLoadKwh,
+        siteName: req.user.profile?.locationName || forecast?.siteName || 'Bhadla Solar Park, Rajasthan',
+        provider: forecast?.provider || 'unavailable',
+        fetchedAt: forecast?.fetchedAt || null,
+      });
+
+      res.json(advisory);
     } catch (err) {
       next(err);
     }

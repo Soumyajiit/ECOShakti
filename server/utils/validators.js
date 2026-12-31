@@ -135,8 +135,8 @@ function validateProfileInput(body = {}) {
 
   if (body.batteryMinSoc !== undefined) {
     const v = Number(body.batteryMinSoc);
-    if (!Number.isFinite(v) || v < 5 || v > 50) {
-      return { error: 'Minimum battery reserve SoC must be between 5% and 50%.' };
+    if (!Number.isFinite(v) || v < 5 || v > 85) {
+      return { error: 'Minimum battery reserve SoC must be between 5% and 85%.' };
     }
     updates.batteryMinSoc = Math.round(v);
   }

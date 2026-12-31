@@ -301,7 +301,7 @@ export default function ProfileView({ onProfileUpdated }) {
                   type="number"
                   step="1"
                   min="5"
-                  max="50"
+                  max="85"
                   value={specsForm.batteryMinSoc}
                   onChange={(e) => setSpecsForm((f) => ({ ...f, batteryMinSoc: e.target.value }))}
                   required

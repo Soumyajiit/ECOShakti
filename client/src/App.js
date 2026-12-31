@@ -10,6 +10,7 @@ import NotificationDrawer from './components/Layout/NotificationDrawer';
 import KpiGrid from './components/Dashboard/KpiGrid';
 import PowerFlowDiagram from './components/Dashboard/PowerFlowDiagram';
 import SimulatorControlBar from './components/Dashboard/SimulatorControlBar';
+import PredictiveReserveCard from './components/Dashboard/PredictiveReserveCard';
 import TelemetryCharts from './components/Dashboard/TelemetryCharts';
 import EventAndManualPanel from './components/Dashboard/EventAndManualPanel';
 import ApplianceView from './components/Views/ApplianceView';
@@ -112,6 +113,10 @@ function ProtectedDashboard() {
                 options={options}
                 onUpdate={updateSimulator}
                 onReset={resetSimulator}
+              />
+              <PredictiveReserveCard
+                currentReserveSoc={snapshot?.specs?.batteryMinSoc}
+                onReserveApplied={reloadSnapshot}
               />
               <PowerFlowDiagram frame={snapshot?.frame} />
               <TelemetryCharts series={series} />

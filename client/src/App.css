@@ -1201,3 +1201,162 @@ input:checked + .slider:before { transform: translateX(20px); }
   justify-content: center;
   width: 100%;
 }
+
+/* --- WEATHER-AWARE PREDICTIVE RESERVE ADVISORY --- */
+.reserve-advisory-card {
+  border-left: 4px solid var(--accent-green);
+}
+.reserve-advisory-card.risk-moderate {
+  border-left-color: #F59E0B;
+}
+.reserve-advisory-card.risk-high {
+  border-left-color: #DC2626;
+}
+
+.reserve-advisory-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.reserve-advisory-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reserve-icon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.reserve-icon-badge.low { background: var(--accent-green-soft); color: #166534; }
+.reserve-icon-badge.moderate { background: var(--accent-amber-soft); color: #92400E; }
+.reserve-icon-badge.high { background: var(--accent-red-soft); color: #991B1B; }
+
+.reserve-kicker {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.reserve-action-title {
+  margin: 0.1rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.reserve-risk-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.reserve-risk-pill.low { background: var(--accent-green-soft); color: #166534; }
+.reserve-risk-pill.moderate { background: var(--accent-amber-soft); color: #92400E; }
+.reserve-risk-pill.high { background: var(--accent-red-soft); color: #991B1B; }
+
+.reserve-summary {
+  margin: 0 0 0.9rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.reserve-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+
+.reserve-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+.reserve-metric strong {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.reserve-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.reserve-factors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 200px;
+}
+
+.reserve-factor-chip {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+.reserve-factor-chip.impact-high { background: var(--accent-red-soft); border-color: #FECACA; color: #991B1B; }
+.reserve-factor-chip.impact-medium { background: var(--accent-amber-soft); border-color: #FDE68A; color: #92400E; }
+
+.reserve-cta-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reserve-target-compare {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.reserve-target-compare strong {
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.reserve-apply-btn {
+  padding: 0.55rem 0.95rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.reserve-applied-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #166534;
+  background: var(--accent-green-soft);
+  padding: 0.4rem 0.75rem;
+  border-radius: 9999px;
+}
