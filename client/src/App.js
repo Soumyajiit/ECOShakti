@@ -20,31 +20,13 @@ import ProfileView from './components/Views/ProfileView';
 import ArchitectureView from './components/Views/ArchitectureView';
 import './App.css';
 
-function ProtectedDashboard() {
+function ProtectedDashboard({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeView, setActiveView] = useState('dashboard');
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem('ecoshakti_theme') || 'light';
-    } catch {
-      return 'light';
-    }
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem('ecoshakti_theme', theme);
-    } catch {
-      // Ignore storage failures in restricted browsing modes
-    }
-  }, [theme]);
-
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const {
     snapshot,
@@ -87,7 +69,7 @@ function ProtectedDashboard() {
           onLogout={handleLogout}
           onNotificationClick={() => setNotificationOpen((prev) => !prev)}
           onProfileClick={() => setActiveView('profile')}
-          onToggleTheme={toggleTheme}
+          onToggleTheme={onToggleTheme}
           theme={theme}
           unreadCount={unreadCount}
           user={user}
@@ -166,7 +148,7 @@ function ProtectedDashboard() {
   );
 }
 
-function AppRoutes() {
+function AppRoutes({ theme, onToggleTheme }) {
   const { isAuthenticated, authLoading } = useAuth();
 
   if (authLoading) {
@@ -181,17 +163,71 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to="/" replace />} />
       <Route path="/register" element={!isAuthenticated ? <RegisterPage /> : <Navigate to="/" replace />} />
-      <Route path="/" element={isAuthenticated ? <ProtectedDashboard /> : <Navigate to="/login" replace />} />
+      <Route
+        path="/"
+        element={
+          isAuthenticated ? (
+            <ProtectedDashboard theme={theme} onToggleTheme={onToggleTheme} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
       <Route path="*" element={<Navigate to={isAuthenticated ? '/' : '/login'} replace />} />
     </Routes>
   );
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ecoshakti_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // Ignore storage failures in restricted browsing modes
+    }
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = (e) => {
+      try {
+        if (!localStorage.getItem('ecoshakti_theme')) {
+          setTheme(e.matches ? 'dark' : 'light');
+        }
+      } catch {
+        setTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mq.addEventListener?.('change', handleSystemChange);
+    return () => mq.removeEventListener?.('change', handleSystemChange);
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('ecoshakti_theme', next);
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
+  };
+
   return (
     <AuthProvider>
       <Router>
-        <AppRoutes />
+        <AppRoutes theme={theme} onToggleTheme={toggleTheme} />
       </Router>
     </AuthProvider>
   );
