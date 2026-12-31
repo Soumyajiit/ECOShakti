@@ -2,6 +2,7 @@ const express = require('express');
 const { SYSTEM_SPECS } = require('../services/simulator');
 const { computeReserveAdvisory } = require('../services/predictiveReserveService');
 const { computeSurvivalRuntime } = require('../services/survivalRuntimeService');
+const { computeCleaningAdvisory } = require('../services/cleaningAdvisorService');
 
 function createAnalyticsRoutes({ store, simulatorManager, requireAuth, indiaSolarService = null }) {
   const router = express.Router();
@@ -121,6 +122,32 @@ function createAnalyticsRoutes({ store, simulatorManager, requireAuth, indiaSola
       });
 
       res.json(runtime);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/cleaning-advisor', async (req, res, next) => {
+    try {
+      const sim = await simulatorManager.getSimulator(req.user.id);
+      if (indiaSolarService) {
+        await indiaSolarService.getLiveSnapshot().catch(() => null);
+      }
+      const snap = sim.getSnapshot();
+      const forecast = indiaSolarService?.getTomorrowForecast() || null;
+      const dailySummaries = await store.listDailySummaries(req.user.id);
+
+      const advisory = computeCleaningAdvisory({
+        frame: snap.frame,
+        faultCode: snap.config?.faultCode || 'none',
+        tomorrowHours: forecast?.hours || [],
+        todayHours: forecast?.todayHours || [],
+        dailySummaries,
+        profile: req.user.profile || {},
+        siteName: req.user.profile?.locationName || forecast?.siteName || 'Bhadla Solar Park, Rajasthan',
+      });
+
+      res.json(advisory);
     } catch (err) {
       next(err);
     }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CloudSun, Gauge, Clock, ShieldAlert, Play, Pause, RotateCcw } from 'lucide-react';
+import { CloudSun, Gauge, Clock, ShieldAlert, Play, Pause, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 
 const SPEED_OPTIONS = [
   { value: 1, label: '1x (Real)' },
@@ -18,6 +18,7 @@ const TIME_PRESETS = [
 
 export default function SimulatorControlBar({ config, options, onUpdate, onReset }) {
   const [busy, setBusy] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   const runUpdate = async (patch) => {
     setBusy(true);
@@ -55,31 +56,44 @@ export default function SimulatorControlBar({ config, options, onUpdate, onReset
 
   return (
     <section className="card simulator-bar" aria-label="Hardware Twin Controls">
-      <div className="simulator-bar-header">
+      <div className="simulator-bar-header" style={collapsed ? { marginBottom: 0 } : undefined}>
         <div>
           <h3 className="simulator-title">IoT Hardware Twin Controls</h3>
           <p className="card-subtitle">
-            Simulated Clock: <strong>{config?.simTime || '--:--'}</strong> · Inject weather, time-of-day, or live hardware faults for evaluation
+            Simulated Clock: <strong>{config?.simTime || '--:--'}</strong> · Weather: <strong>{config?.weather || 'clear'}</strong> · Speed: <strong>{config?.timeScale || 1}x</strong>
           </p>
         </div>
         <div className="simulator-quick-actions">
+          {!collapsed && (
+            <>
+              <button
+                type="button"
+                className="sim-btn"
+                disabled={busy}
+                onClick={() => runUpdate({ isPaused: !config?.isPaused })}
+              >
+                {config?.isPaused ? <Play size={15} /> : <Pause size={15} />}
+                {config?.isPaused ? 'Resume' : 'Pause'}
+              </button>
+              <button type="button" className="sim-btn secondary" disabled={busy} onClick={handleReset}>
+                <RotateCcw size={15} />
+                Reset Twin
+              </button>
+            </>
+          )}
           <button
             type="button"
-            className="sim-btn"
-            disabled={busy}
-            onClick={() => runUpdate({ isPaused: !config?.isPaused })}
+            className="sim-btn secondary"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-expanded={!collapsed}
           >
-            {config?.isPaused ? <Play size={15} /> : <Pause size={15} />}
-            {config?.isPaused ? 'Resume' : 'Pause'}
-          </button>
-          <button type="button" className="sim-btn secondary" disabled={busy} onClick={handleReset}>
-            <RotateCcw size={15} />
-            Reset Twin
+            {collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+            {collapsed ? 'Show Controls' : 'Hide'}
           </button>
         </div>
       </div>
 
-      <div className="simulator-controls-grid">
+      {!collapsed && <div className="simulator-controls-grid">
         <label className="sim-control">
           <span><CloudSun size={14} /> Weather Profile</span>
           <select
@@ -134,7 +148,7 @@ export default function SimulatorControlBar({ config, options, onUpdate, onReset
             ))}
           </select>
         </label>
-      </div>
+      </div>}
     </section>
   );
 }

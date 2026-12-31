@@ -42,8 +42,14 @@ function exportSeriesToCsv(series) {
   URL.revokeObjectURL(url);
 }
 
-export default function TelemetryCharts({ series }) {
+export default function TelemetryCharts({ series, theme = 'light' }) {
   const chartData = series.slice(-60);
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#24324D' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#475569';
+  const tooltipStyle = isDark
+    ? { backgroundColor: '#0F182B', borderColor: '#334669', color: '#F1F5F9', borderRadius: '8px' }
+    : { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', color: '#0F172A', borderRadius: '8px' };
 
   return (
     <div className="charts-stack">
@@ -75,12 +81,12 @@ export default function TelemetryCharts({ series }) {
                 <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-            <XAxis dataKey="time" minTickGap={24} />
-            <YAxis yAxisId="watts" />
-            <YAxis yAxisId="soc" orientation="right" domain={[0, 100]} unit="%" />
-            <Tooltip />
-            <Legend />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+            <XAxis dataKey="time" minTickGap={24} stroke={tickColor} tick={{ fill: tickColor, fontSize: 12 }} />
+            <YAxis yAxisId="watts" stroke={tickColor} tick={{ fill: tickColor, fontSize: 12 }} />
+            <YAxis yAxisId="soc" orientation="right" domain={[0, 100]} unit="%" stroke={tickColor} tick={{ fill: tickColor, fontSize: 12 }} />
+            <Tooltip contentStyle={tooltipStyle} />
+            <Legend wrapperStyle={{ color: tickColor }} />
             <Area yAxisId="watts" type="monotone" dataKey="generationW" stroke="#F97316" fill="url(#gradGenMain)" name="Generation (W)" strokeWidth={2} isAnimationActive={false} />
             <Area yAxisId="watts" type="monotone" dataKey="consumptionW" stroke="#3B82F6" fill="url(#gradLoadMain)" name="Consumption (W)" strokeWidth={2} isAnimationActive={false} />
             <Area yAxisId="soc" type="monotone" dataKey="batterySoc" stroke="#16A34A" fill="none" name="Battery SoC (%)" strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -103,12 +109,12 @@ export default function TelemetryCharts({ series }) {
                 <stop offset="95%" stopColor="#F59E0B" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-            <XAxis dataKey="time" minTickGap={24} />
-            <YAxis yAxisId="left" />
-            <YAxis yAxisId="right" orientation="right" stroke="#10B981" domain={[0, 1000]} />
-            <Tooltip />
-            <Legend />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+            <XAxis dataKey="time" minTickGap={24} stroke={tickColor} tick={{ fill: tickColor, fontSize: 12 }} />
+            <YAxis yAxisId="left" stroke={tickColor} tick={{ fill: tickColor, fontSize: 12 }} />
+            <YAxis yAxisId="right" orientation="right" stroke="#10B981" domain={[0, 1000]} tick={{ fill: '#10B981', fontSize: 12 }} />
+            <Tooltip contentStyle={tooltipStyle} />
+            <Legend wrapperStyle={{ color: tickColor }} />
             <Area yAxisId="left" type="monotone" dataKey="generationW" stroke="#F59E0B" fill="url(#gradPvDiag)" name="AC Output (W)" strokeWidth={2} isAnimationActive={false} />
             <Area yAxisId="right" type="monotone" dataKey="irradianceWm2" stroke="#10B981" fill="none" name="Irradiance (W/m²)" strokeWidth={2} dot={false} isAnimationActive={false} />
             {chartData.map((entry, idx) =>

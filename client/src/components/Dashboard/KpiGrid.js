@@ -57,6 +57,12 @@ export default function KpiGrid({ frame, todaySummary }) {
         <div className="stat-card-info">
           <p className="stat-card-title">Battery (BESS)</p>
           <h4 className="stat-card-value">{f.batterySoc ?? 0}%</h4>
+          <div className="battery-bar-track" aria-hidden="true">
+            <div
+              className={`battery-bar-fill ${batteryColor} ${f.batteryStatus === 'Charging' ? 'is-charging' : ''}`}
+              style={{ width: `${Math.max(4, Math.min(100, Number(f.batterySoc ?? 0)))}%` }}
+            />
+          </div>
           <p className="stat-card-sub">
             {f.batteryVoltageV ?? 48} V · {f.batteryTempC ?? 28} °C · {Math.abs(f.batteryPowerW ?? 0)} W
           </p>

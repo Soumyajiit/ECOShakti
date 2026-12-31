@@ -1,13 +1,14 @@
 import React from 'react';
 import { Sun, BatteryCharging, Home, UtilityPole, Cpu } from 'lucide-react';
 
-export default function PowerFlowDiagram({ frame }) {
+export default function PowerFlowDiagram({ frame, specs }) {
   const f = frame || {};
   const genW = f.generationW || 0;
   const loadW = f.consumptionW || 0;
   const battW = f.batteryPowerW || 0; // + charging, - discharging
   const gridW = f.gridPowerW || 0; // + exporting, - importing
   const isIslanded = f.faultCode === 'grid_outage';
+  const inverterKva = ((Number(specs?.inverterRatedVA) || 5000) / 1000).toFixed(1);
 
   return (
     <section className="card power-flow-card">
@@ -15,7 +16,7 @@ export default function PowerFlowDiagram({ frame }) {
         <div>
           <h3 className="chart-title">Live Microgrid Power Flow</h3>
           <p className="card-subtitle">
-            5 kVA Hybrid Inverter · {f.inverterEfficiencyPct || 0}% eff · {f.inverterTempC || 28} °C · {f.gridVoltageV || 0} V / {f.gridFreqHz || 0} Hz
+            {inverterKva} kVA Hybrid Inverter · {f.inverterEfficiencyPct || 0}% eff · {f.inverterTempC || 28} °C · {f.gridVoltageV || 0} V / {f.gridFreqHz || 0} Hz
           </p>
         </div>
         <span className={`flow-mode-badge ${isIslanded ? 'fault' : 'nominal'}`}>
@@ -35,8 +36,9 @@ export default function PowerFlowDiagram({ frame }) {
         </div>
 
         {/* Connector Solar -> Inverter */}
-        <div className={`flow-connector ${genW > 20 ? 'flowing-orange' : ''}`}>
-          <span>{genW > 20 ? `→ ${genW} W` : 'Idle'}</span>
+        <div className={`flow-connector ${genW > 20 ? 'flowing-orange flow-beam-active' : ''}`}>
+          <span className="flow-beam-line" aria-hidden="true" />
+          <span className="flow-beam-label">{genW > 20 ? `${genW} W →` : 'Idle'}</span>
         </div>
 
         {/* Center Inverter Hub */}
@@ -50,8 +52,9 @@ export default function PowerFlowDiagram({ frame }) {
         </div>
 
         {/* Connector Inverter -> Load */}
-        <div className={`flow-connector ${loadW > 0 ? 'flowing-blue' : ''}`}>
-          <span>{`→ ${loadW} W`}</span>
+        <div className={`flow-connector ${loadW > 0 ? 'flowing-blue flow-beam-active' : ''}`}>
+          <span className="flow-beam-line" aria-hidden="true" />
+          <span className="flow-beam-label">{`${loadW} W →`}</span>
         </div>
 
         {/* Load Node */}

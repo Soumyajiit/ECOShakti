@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useTelemetryStream } from './hooks/useTelemetryStream';
@@ -10,8 +10,7 @@ import NotificationDrawer from './components/Layout/NotificationDrawer';
 import KpiGrid from './components/Dashboard/KpiGrid';
 import PowerFlowDiagram from './components/Dashboard/PowerFlowDiagram';
 import SimulatorControlBar from './components/Dashboard/SimulatorControlBar';
-import PredictiveReserveCard from './components/Dashboard/PredictiveReserveCard';
-import SurvivalRuntimeCard from './components/Dashboard/SurvivalRuntimeCard';
+import SmartAdvisorsDeck from './components/Dashboard/SmartAdvisorsDeck';
 import TelemetryCharts from './components/Dashboard/TelemetryCharts';
 import EventAndManualPanel from './components/Dashboard/EventAndManualPanel';
 import ApplianceView from './components/Views/ApplianceView';
@@ -28,6 +27,24 @@ function ProtectedDashboard() {
   const [activeView, setActiveView] = useState('dashboard');
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('ecoshakti_theme') || 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('ecoshakti_theme', theme);
+    } catch {
+      // Ignore storage failures in restricted browsing modes
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const {
     snapshot,
@@ -70,6 +87,8 @@ function ProtectedDashboard() {
           onLogout={handleLogout}
           onNotificationClick={() => setNotificationOpen((prev) => !prev)}
           onProfileClick={() => setActiveView('profile')}
+          onToggleTheme={toggleTheme}
+          theme={theme}
           unreadCount={unreadCount}
           user={user}
           searchQuery={searchQuery}
@@ -89,6 +108,7 @@ function ProtectedDashboard() {
 
         <main className="main-content">
           {error && <div className="error-banner">{error}</div>}
+          <div key={activeView} className="view-transition">
 
           {activeView === 'dashboard' && (
             <>
@@ -109,23 +129,21 @@ function ProtectedDashboard() {
               </div>
 
               <KpiGrid frame={snapshot?.frame} todaySummary={snapshot?.todaySummary} />
+              <PowerFlowDiagram frame={snapshot?.frame} specs={snapshot?.specs} />
+
+              <SmartAdvisorsDeck
+                snapshot={snapshot}
+                onReserveApplied={reloadSnapshot}
+                onLoadShed={reloadSnapshot}
+              />
+
               <SimulatorControlBar
                 config={snapshot?.config}
                 options={options}
                 onUpdate={updateSimulator}
                 onReset={resetSimulator}
               />
-              <PredictiveReserveCard
-                currentReserveSoc={snapshot?.specs?.batteryMinSoc}
-                onReserveApplied={reloadSnapshot}
-              />
-              <SurvivalRuntimeCard
-                frame={snapshot?.frame}
-                batteryMinSoc={snapshot?.specs?.batteryMinSoc}
-                onLoadShed={reloadSnapshot}
-              />
-              <PowerFlowDiagram frame={snapshot?.frame} />
-              <TelemetryCharts series={series} />
+              <TelemetryCharts series={series} theme={theme} />
               <EventAndManualPanel
                 alerts={alerts}
                 searchQuery={searchQuery}
@@ -141,6 +159,7 @@ function ProtectedDashboard() {
           {activeView === 'economy' && <EconomyView />}
           {activeView === 'profile' && <ProfileView onProfileUpdated={reloadSnapshot} />}
           {activeView === 'about' && <ArchitectureView specs={snapshot?.specs} />}
+          </div>
         </main>
       </div>
     </div>

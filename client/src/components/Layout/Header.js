@@ -1,11 +1,13 @@
 import React from 'react';
-import { Bell, Search, Menu, LogOut, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Bell, Search, Menu, LogOut, AlertTriangle, CheckCircle2, Moon, Sun } from 'lucide-react';
 
 export default function Header({
   onMenuClick,
   onLogout,
   onNotificationClick,
   onProfileClick,
+  onToggleTheme,
+  theme = 'light',
   unreadCount,
   user,
   searchQuery,
@@ -48,6 +50,16 @@ export default function Header({
             {hasFault ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
             <span>{hasFault ? 'Fault Active' : connectionState === 'live' ? 'Live Telemetry' : 'Reconnecting'}</span>
           </div>
+
+          <button
+            type="button"
+            className="theme-toggle-button"
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
 
           <button
             type="button"
