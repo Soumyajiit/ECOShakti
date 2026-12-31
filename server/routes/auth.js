@@ -5,6 +5,8 @@ function createAuthRoutes({ authController, requireAuth, authRateLimiter }) {
 
   router.post('/register', authRateLimiter, authController.register);
   router.post('/login', authRateLimiter, authController.login);
+  router.get('/google/config', authController.googleConfig);
+  router.post('/google', authRateLimiter, authController.googleLogin);
   router.get('/me', requireAuth, authController.me);
   router.get('/profile', requireAuth, authController.getProfile);
   router.patch('/profile', requireAuth, authController.updateProfile);

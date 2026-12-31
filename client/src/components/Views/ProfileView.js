@@ -162,13 +162,17 @@ export default function ProfileView({ onProfileUpdated }) {
 
       <section className="card profile-summary-card">
         <div className="profile-summary-left">
-          <div className="profile-avatar-lg">{initials}</div>
+          {user?.avatarUrl ? (
+            <img src={user.avatarUrl} alt={user.name || 'Operator'} className="profile-avatar-img" referrerPolicy="no-referrer" />
+          ) : (
+            <div className="profile-avatar-lg">{initials}</div>
+          )}
           <div>
             <h3 className="profile-summary-name">{user?.name || 'Operator'}</h3>
             <p className="profile-summary-email">{user?.email}</p>
             <div className="profile-summary-badges">
               <span className="status-badge info">
-                <ShieldCheck size={12} /> {user?.role || 'operator'}
+                <ShieldCheck size={12} /> {user?.authProvider === 'google' ? 'Google Sign-In' : user?.role || 'operator'}
               </span>
               <span className="status-badge optimal">
                 <MapPin size={12} /> {profile.locationName || 'Bhadla Solar Park, Rajasthan'}

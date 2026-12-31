@@ -108,6 +108,9 @@ class MongoStore {
       name: doc.name,
       email: doc.email,
       role: doc.role || 'operator',
+      authProvider: doc.authProvider || 'local',
+      googleId: doc.googleId || null,
+      avatarUrl: doc.avatarUrl || '',
       createdAt: doc.createdAt?.toISOString(),
       profile: {
         siteName: p.siteName || 'ECOShakti Rooftop Microgrid',
@@ -138,7 +141,7 @@ class MongoStore {
     return this._mapUserDoc(doc, includePasswordHash);
   }
 
-  async createUser({ name, email, passwordHash, role = 'operator', profile = {} }) {
+  async createUser({ name, email, passwordHash, role = 'operator', authProvider = 'local', googleId = null, avatarUrl = '', profile = {} }) {
     const p = {
       siteName: profile.siteName || `${name.split(' ')[0]}'s Rooftop Microgrid`,
       locationName: profile.locationName || 'Bhadla Solar Park, Rajasthan',
@@ -149,7 +152,26 @@ class MongoStore {
       tariffImportPerKwh: Number(profile.tariffImportPerKwh ?? 6.5),
       tariffExportPerKwh: Number(profile.tariffExportPerKwh ?? 3.5),
     };
-    const doc = await User.create({ name, email: email.toLowerCase(), password: passwordHash, role, profile: p });
+    const doc = await User.create({
+      name,
+      email: email.toLowerCase(),
+      password: passwordHash,
+      role,
+      authProvider,
+      googleId,
+      avatarUrl,
+      profile: p,
+    });
+    return this._mapUserDoc(doc, false);
+  }
+
+  async linkGoogleAccount(id, { googleId, avatarUrl = '' }) {
+    if (!mongoose.Types.ObjectId.isValid(id)) return null;
+    const doc = await User.findByIdAndUpdate(
+      id,
+      { $set: { googleId, avatarUrl } },
+      { new: true }
+    );
     return this._mapUserDoc(doc, false);
   }
 

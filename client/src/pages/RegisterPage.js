@@ -2,13 +2,27 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sun, User, Mail, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import GoogleSignInButton from '../components/Auth/GoogleSignInButton';
 
 export default function RegisterPage() {
   const [inputs, setInputs] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+
+  const handleGoogleCredential = async (credential) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await loginWithGoogle(credential);
+      navigate('/');
+    } catch (err) {
+      setError(err.message || 'Google sign-up failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const onChange = (e) => {
     setInputs((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -101,6 +115,15 @@ export default function RegisterPage() {
             {submitting ? 'Creating Account...' : 'Create Account'}
           </button>
         </form>
+
+        <div className="auth-divider"><span>or sign up quickly</span></div>
+
+        <GoogleSignInButton
+          onCredential={handleGoogleCredential}
+          onError={(msg) => setError(msg)}
+          disabled={submitting}
+          text="signup_with"
+        />
 
         <div className="auth-security-note">
           <ShieldCheck size={14} />

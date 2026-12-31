@@ -27,6 +27,20 @@ const UserSchema = new mongoose.Schema(
       enum: ['operator', 'admin'],
       default: 'operator',
     },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google'],
+      default: 'local',
+    },
+    googleId: {
+      type: String,
+      sparse: true,
+      default: null,
+    },
+    avatarUrl: {
+      type: String,
+      default: '',
+    },
     profile: {
       siteName: { type: String, trim: true, maxlength: 80, default: 'ECOShakti Rooftop Microgrid' },
       locationName: { type: String, trim: true, maxlength: 80, default: 'Bhadla Solar Park, Rajasthan' },

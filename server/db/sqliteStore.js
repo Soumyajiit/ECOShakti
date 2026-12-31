@@ -52,6 +52,9 @@ class SqliteStore {
       ['inverter_rated_va', 'INTEGER NOT NULL DEFAULT 5000'],
       ['tariff_import_per_kwh', 'REAL NOT NULL DEFAULT 6.5'],
       ['tariff_export_per_kwh', 'REAL NOT NULL DEFAULT 3.5'],
+      ['auth_provider', "TEXT NOT NULL DEFAULT 'local'"],
+      ['google_id', 'TEXT'],
+      ['avatar_url', "TEXT NOT NULL DEFAULT ''"],
     ];
     for (const [col, def] of profileMigrations) {
       if (!userCols.includes(col)) {
@@ -157,6 +160,9 @@ class SqliteStore {
       name: row.name,
       email: row.email,
       role: row.role,
+      authProvider: row.auth_provider || 'local',
+      googleId: row.google_id || null,
+      avatarUrl: row.avatar_url || '',
       createdAt: row.created_at,
       profile: {
         siteName: row.site_name || 'ECOShakti Rooftop Microgrid',
@@ -178,20 +184,20 @@ class SqliteStore {
   // --- Users ---
   async findUserByEmail(email) {
     const row = this.db
-      .prepare('SELECT id, name, email, password_hash, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh FROM users WHERE email = ?')
+      .prepare('SELECT id, name, email, password_hash, role, auth_provider, google_id, avatar_url, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh FROM users WHERE email = ?')
       .get(email.toLowerCase());
     return this._mapUserRow(row, true);
   }
 
   async findUserById(id, { includePasswordHash = false } = {}) {
     const columns = includePasswordHash
-      ? 'id, name, email, password_hash, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh'
-      : 'id, name, email, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh';
+      ? 'id, name, email, password_hash, role, auth_provider, google_id, avatar_url, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh'
+      : 'id, name, email, role, auth_provider, google_id, avatar_url, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh';
     const row = this.db.prepare(`SELECT ${columns} FROM users WHERE id = ?`).get(id);
     return this._mapUserRow(row, includePasswordHash);
   }
 
-  async createUser({ name, email, passwordHash, role = 'operator', profile = {} }) {
+  async createUser({ name, email, passwordHash, role = 'operator', authProvider = 'local', googleId = null, avatarUrl = '', profile = {} }) {
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
     const p = {
@@ -206,8 +212,8 @@ class SqliteStore {
     };
     this.db
       .prepare(
-        `INSERT INTO users (id, name, email, password_hash, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO users (id, name, email, password_hash, role, auth_provider, google_id, avatar_url, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -215,6 +221,9 @@ class SqliteStore {
         email.toLowerCase(),
         passwordHash,
         role,
+        authProvider,
+        googleId,
+        avatarUrl,
         createdAt,
         p.siteName,
         p.locationName,
@@ -225,7 +234,14 @@ class SqliteStore {
         p.tariffImportPerKwh,
         p.tariffExportPerKwh
       );
-    return { id, name, email: email.toLowerCase(), role, createdAt, profile: p };
+    return { id, name, email: email.toLowerCase(), role, authProvider, googleId, avatarUrl, createdAt, profile: p };
+  }
+
+  async linkGoogleAccount(id, { googleId, avatarUrl = '' }) {
+    this.db
+      .prepare('UPDATE users SET google_id = ?, avatar_url = ? WHERE id = ?')
+      .run(googleId, avatarUrl, id);
+    return this.findUserById(id);
   }
 
   async updateUserProfile(id, updates) {

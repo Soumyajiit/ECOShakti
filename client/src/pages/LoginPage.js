@@ -2,13 +2,27 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sun, Mail, Lock, ShieldCheck, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import GoogleSignInButton from '../components/Auth/GoogleSignInButton';
 
 export default function LoginPage() {
   const [inputs, setInputs] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+
+  const handleGoogleCredential = async (credential) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await loginWithGoogle(credential);
+      navigate('/');
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const onChange = (e) => {
     setInputs((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -91,7 +105,14 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="auth-divider"><span>or evaluate immediately</span></div>
+        <div className="auth-divider"><span>or continue with</span></div>
+
+        <GoogleSignInButton
+          onCredential={handleGoogleCredential}
+          onError={(msg) => setError(msg)}
+          disabled={submitting}
+          text="continue_with"
+        />
 
         <button
           type="button"

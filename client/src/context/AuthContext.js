@@ -63,6 +63,17 @@ export function AuthProvider({ children }) {
     return res.user;
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential) => {
+    const res = await apiRequest('/api/auth/google', {
+      method: 'POST',
+      body: { credential },
+      token: null,
+    });
+    setStoredToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   const updateProfile = useCallback(async (updates) => {
     const res = await apiRequest('/api/auth/profile', {
       method: 'PATCH',
@@ -93,6 +104,7 @@ export function AuthProvider({ children }) {
         authLoading,
         login,
         register,
+        loginWithGoogle,
         logout,
         updateProfile,
         changePassword,

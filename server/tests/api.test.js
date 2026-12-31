@@ -455,3 +455,88 @@ test('simulator updateConfig safely ignores prototype keys', async () => {
     await ctx.close();
   }
 });
+
+test('Google Sign-In config, unconfigured 503 guard, verified auto-registration, and unverified rejection', async () => {
+  const unconfigured = await startTestServer({ GOOGLE_CLIENT_ID: '' });
+  try {
+    const cfg = await fetch(`${unconfigured.baseUrl}/api/auth/google/config`).then((r) => r.json());
+    assert.equal(cfg.enabled, false);
+    assert.equal(cfg.clientId, null);
+
+    const res = await fetch(`${unconfigured.baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'dummy' }),
+    });
+    assert.equal(res.status, 503);
+  } finally {
+    await unconfigured.close();
+  }
+
+  const configured = await startTestServer({
+    GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
+    googleVerifier: async (idToken) => {
+      if (idToken === 'valid-verified') {
+        return {
+          sub: 'google-sub-12345',
+          email: 'priya.google@example.com',
+          email_verified: true,
+          name: 'Priya Sharma',
+          picture: 'https://lh3.googleusercontent.com/a/priya',
+        };
+      }
+      if (idToken === 'unverified') {
+        return {
+          sub: 'google-sub-99999',
+          email: 'unverified@example.com',
+          email_verified: false,
+          name: 'Unverified User',
+        };
+      }
+      throw new Error('Invalid token');
+    },
+  });
+
+  try {
+    const cfg = await fetch(`${configured.baseUrl}/api/auth/google/config`).then((r) => r.json());
+    assert.equal(cfg.enabled, true);
+    assert.equal(cfg.clientId, 'test-client-id.apps.googleusercontent.com');
+
+    const badToken = await fetch(`${configured.baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'bad-token' }),
+    });
+    assert.equal(badToken.status, 401);
+
+    const unverified = await fetch(`${configured.baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'unverified' }),
+    });
+    assert.equal(unverified.status, 401);
+
+    const firstSignIn = await fetch(`${configured.baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'valid-verified' }),
+    });
+    assert.equal(firstSignIn.status, 201);
+    const firstBody = await firstSignIn.json();
+    assert.ok(firstBody.token);
+    assert.equal(firstBody.user.authProvider, 'google');
+    assert.equal(firstBody.user.email, 'priya.google@example.com');
+    assert.equal(firstBody.user.avatarUrl, 'https://lh3.googleusercontent.com/a/priya');
+
+    const secondSignIn = await fetch(`${configured.baseUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'valid-verified' }),
+    });
+    assert.equal(secondSignIn.status, 200);
+    const secondBody = await secondSignIn.json();
+    assert.equal(secondBody.user.id, firstBody.user.id);
+  } finally {
+    await configured.close();
+  }
+});

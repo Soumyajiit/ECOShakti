@@ -95,7 +95,7 @@ async function createApp(overrides = {}) {
   app.use('/api', generalRateLimiter);
 
   const { requireAuth, requireStreamAuth, issueStreamTicket } = createAuthMiddleware(config, store);
-  const authController = createAuthController(store, config, simulatorManager);
+  const authController = createAuthController(store, config, simulatorManager, overrides.googleVerifier);
 
   app.get('/api/health', (req, res) => {
     res.status(200).json({

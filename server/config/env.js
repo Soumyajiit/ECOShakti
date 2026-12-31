@@ -37,6 +37,7 @@ function loadConfig(overrides = {}) {
     mongoUri: (overrides.MONGO_URI ?? process.env.MONGO_URI ?? '').trim(),
     sqlitePath: overrides.SQLITE_PATH || process.env.SQLITE_PATH || path.join(__dirname, '..', 'data', 'ecoshakti.db'),
     seedDemoUser: (overrides.SEED_DEMO_USER ?? process.env.SEED_DEMO_USER ?? 'true').toLowerCase() !== 'false',
+    googleClientId: (overrides.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? '').trim(),
     indiaSolarEnabled:
       (overrides.INDIA_SOLAR_ENABLED ?? process.env.INDIA_SOLAR_ENABLED ?? 'true').toLowerCase() !== 'false',
     indiaSiteName: overrides.INDIA_SITE_NAME || process.env.INDIA_SITE_NAME || 'Bhadla Solar Park, Rajasthan',

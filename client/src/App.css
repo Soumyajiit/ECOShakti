@@ -1174,3 +1174,30 @@ input:checked + .slider:before { transform: translateX(20px); }
   opacity: 0.65;
   cursor: not-allowed;
 }
+
+.profile-avatar-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.google-btn-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.google-btn-wrap.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.google-btn-mount {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
