@@ -736,16 +736,16 @@ body {
 
 /* --- NOTIFICATION DRAWER --- */
 .notification-panel {
-  position: absolute;
-  top: 4.3rem;
+  position: fixed;
+  top: 4.5rem;
   right: 1.25rem;
   width: min(390px, calc(100vw - 2rem));
-  max-height: 440px;
+  max-height: min(440px, calc(100vh - 5.5rem));
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-  z-index: 50;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   overflow: hidden;
