@@ -27,6 +27,16 @@ const UserSchema = new mongoose.Schema(
       enum: ['operator', 'admin'],
       default: 'operator',
     },
+    profile: {
+      siteName: { type: String, trim: true, maxlength: 80, default: 'ECOShakti Rooftop Microgrid' },
+      locationName: { type: String, trim: true, maxlength: 80, default: 'Bhadla Solar Park, Rajasthan' },
+      pvRatedWatts: { type: Number, min: 500, max: 50000, default: 4000 },
+      batteryCapacityWh: { type: Number, min: 1000, max: 100000, default: 10000 },
+      batteryMinSoc: { type: Number, min: 5, max: 50, default: 10 },
+      inverterRatedVA: { type: Number, min: 500, max: 60000, default: 5000 },
+      tariffImportPerKwh: { type: Number, min: 0.5, max: 50, default: 6.5 },
+      tariffExportPerKwh: { type: Number, min: 0, max: 50, default: 3.5 },
+    },
   },
   { timestamps: true }
 );

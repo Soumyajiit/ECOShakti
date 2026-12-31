@@ -41,6 +41,24 @@ class SqliteStore {
       );
     `);
 
+    // Ensure user profile columns exist for personalized microgrid specs
+    const userCols = this.db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+    const profileMigrations = [
+      ['site_name', "TEXT NOT NULL DEFAULT 'ECOShakti Rooftop Microgrid'"],
+      ['location_name', "TEXT NOT NULL DEFAULT 'Bhadla Solar Park, Rajasthan'"],
+      ['pv_rated_watts', 'INTEGER NOT NULL DEFAULT 4000'],
+      ['battery_capacity_wh', 'INTEGER NOT NULL DEFAULT 10000'],
+      ['battery_min_soc', 'INTEGER NOT NULL DEFAULT 10'],
+      ['inverter_rated_va', 'INTEGER NOT NULL DEFAULT 5000'],
+      ['tariff_import_per_kwh', 'REAL NOT NULL DEFAULT 6.5'],
+      ['tariff_export_per_kwh', 'REAL NOT NULL DEFAULT 3.5'],
+    ];
+    for (const [col, def] of profileMigrations) {
+      if (!userCols.includes(col)) {
+        this.db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
+      }
+    }
+
     // Migrate legacy single-tenant telemetry/summary tables if they lack user_id
     const telemetryCols = this.db.prepare('PRAGMA table_info(telemetry_points)').all();
     if (telemetryCols.length > 0 && !telemetryCols.some((c) => c.name === 'user_id')) {
@@ -132,43 +150,121 @@ class SqliteStore {
     this.db.close();
   }
 
+  _mapUserRow(row, includePasswordHash = false) {
+    if (!row) return null;
+    const mapped = {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      createdAt: row.created_at,
+      profile: {
+        siteName: row.site_name || 'ECOShakti Rooftop Microgrid',
+        locationName: row.location_name || 'Bhadla Solar Park, Rajasthan',
+        pvRatedWatts: Number(row.pv_rated_watts || 4000),
+        batteryCapacityWh: Number(row.battery_capacity_wh || 10000),
+        batteryMinSoc: Number(row.battery_min_soc || 10),
+        inverterRatedVA: Number(row.inverter_rated_va || 5000),
+        tariffImportPerKwh: Number(row.tariff_import_per_kwh ?? 6.5),
+        tariffExportPerKwh: Number(row.tariff_export_per_kwh ?? 3.5),
+      },
+    };
+    if (includePasswordHash) {
+      mapped.passwordHash = row.password_hash;
+    }
+    return mapped;
+  }
+
   // --- Users ---
   async findUserByEmail(email) {
     const row = this.db
-      .prepare('SELECT id, name, email, password_hash, role, created_at FROM users WHERE email = ?')
+      .prepare('SELECT id, name, email, password_hash, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh FROM users WHERE email = ?')
       .get(email.toLowerCase());
-    if (!row) return null;
-    return {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      passwordHash: row.password_hash,
-      role: row.role,
-      createdAt: row.created_at,
-    };
+    return this._mapUserRow(row, true);
   }
 
-  async findUserById(id) {
-    const row = this.db
-      .prepare('SELECT id, name, email, role, created_at FROM users WHERE id = ?')
-      .get(id);
-    if (!row) return null;
-    return {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      role: row.role,
-      createdAt: row.created_at,
-    };
+  async findUserById(id, { includePasswordHash = false } = {}) {
+    const columns = includePasswordHash
+      ? 'id, name, email, password_hash, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh'
+      : 'id, name, email, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh';
+    const row = this.db.prepare(`SELECT ${columns} FROM users WHERE id = ?`).get(id);
+    return this._mapUserRow(row, includePasswordHash);
   }
 
-  async createUser({ name, email, passwordHash, role = 'operator' }) {
+  async createUser({ name, email, passwordHash, role = 'operator', profile = {} }) {
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
+    const p = {
+      siteName: profile.siteName || `${name.split(' ')[0]}'s Rooftop Microgrid`,
+      locationName: profile.locationName || 'Bhadla Solar Park, Rajasthan',
+      pvRatedWatts: Number(profile.pvRatedWatts || 4000),
+      batteryCapacityWh: Number(profile.batteryCapacityWh || 10000),
+      batteryMinSoc: Number(profile.batteryMinSoc || 10),
+      inverterRatedVA: Number(profile.inverterRatedVA || 5000),
+      tariffImportPerKwh: Number(profile.tariffImportPerKwh ?? 6.5),
+      tariffExportPerKwh: Number(profile.tariffExportPerKwh ?? 3.5),
+    };
     this.db
-      .prepare('INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(id, name, email.toLowerCase(), passwordHash, role, createdAt);
-    return { id, name, email: email.toLowerCase(), role, createdAt };
+      .prepare(
+        `INSERT INTO users (id, name, email, password_hash, role, created_at, site_name, location_name, pv_rated_watts, battery_capacity_wh, battery_min_soc, inverter_rated_va, tariff_import_per_kwh, tariff_export_per_kwh)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        name,
+        email.toLowerCase(),
+        passwordHash,
+        role,
+        createdAt,
+        p.siteName,
+        p.locationName,
+        p.pvRatedWatts,
+        p.batteryCapacityWh,
+        p.batteryMinSoc,
+        p.inverterRatedVA,
+        p.tariffImportPerKwh,
+        p.tariffExportPerKwh
+      );
+    return { id, name, email: email.toLowerCase(), role, createdAt, profile: p };
+  }
+
+  async updateUserProfile(id, updates) {
+    const existing = await this.findUserById(id);
+    if (!existing) return null;
+    const nextName = updates.name !== undefined ? updates.name : existing.name;
+    const nextProfile = {
+      siteName: updates.siteName !== undefined ? updates.siteName : existing.profile.siteName,
+      locationName: updates.locationName !== undefined ? updates.locationName : existing.profile.locationName,
+      pvRatedWatts: updates.pvRatedWatts !== undefined ? updates.pvRatedWatts : existing.profile.pvRatedWatts,
+      batteryCapacityWh: updates.batteryCapacityWh !== undefined ? updates.batteryCapacityWh : existing.profile.batteryCapacityWh,
+      batteryMinSoc: updates.batteryMinSoc !== undefined ? updates.batteryMinSoc : existing.profile.batteryMinSoc,
+      inverterRatedVA: updates.inverterRatedVA !== undefined ? updates.inverterRatedVA : existing.profile.inverterRatedVA,
+      tariffImportPerKwh: updates.tariffImportPerKwh !== undefined ? updates.tariffImportPerKwh : existing.profile.tariffImportPerKwh,
+      tariffExportPerKwh: updates.tariffExportPerKwh !== undefined ? updates.tariffExportPerKwh : existing.profile.tariffExportPerKwh,
+    };
+    this.db
+      .prepare(
+        `UPDATE users SET name = ?, site_name = ?, location_name = ?, pv_rated_watts = ?, battery_capacity_wh = ?, battery_min_soc = ?, inverter_rated_va = ?, tariff_import_per_kwh = ?, tariff_export_per_kwh = ?
+         WHERE id = ?`
+      )
+      .run(
+        nextName,
+        nextProfile.siteName,
+        nextProfile.locationName,
+        nextProfile.pvRatedWatts,
+        nextProfile.batteryCapacityWh,
+        nextProfile.batteryMinSoc,
+        nextProfile.inverterRatedVA,
+        nextProfile.tariffImportPerKwh,
+        nextProfile.tariffExportPerKwh,
+        id
+      );
+    return { ...existing, name: nextName, profile: nextProfile };
+  }
+
+  async updateUserPassword(id, passwordHash) {
+    const result = this.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, id);
+    return result.changes > 0;
   }
 
   // --- Appliances ---

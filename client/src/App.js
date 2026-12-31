@@ -15,6 +15,7 @@ import EventAndManualPanel from './components/Dashboard/EventAndManualPanel';
 import ApplianceView from './components/Views/ApplianceView';
 import HistoryView from './components/Views/HistoryView';
 import EconomyView from './components/Views/EconomyView';
+import ProfileView from './components/Views/ProfileView';
 import ArchitectureView from './components/Views/ArchitectureView';
 import './App.css';
 
@@ -57,6 +58,7 @@ function ProtectedDashboard() {
         setActiveView={setActiveView}
         simConfig={snapshot?.config}
         connectionState={connectionState}
+        user={user}
       />
       {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
 
@@ -65,6 +67,7 @@ function ProtectedDashboard() {
           onMenuClick={() => setSidebarOpen((prev) => !prev)}
           onLogout={handleLogout}
           onNotificationClick={() => setNotificationOpen((prev) => !prev)}
+          onProfileClick={() => setActiveView('profile')}
           unreadCount={unreadCount}
           user={user}
           searchQuery={searchQuery}
@@ -125,6 +128,7 @@ function ProtectedDashboard() {
           )}
           {activeView === 'history' && <HistoryView />}
           {activeView === 'economy' && <EconomyView />}
+          {activeView === 'profile' && <ProfileView onProfileUpdated={reloadSnapshot} />}
           {activeView === 'about' && <ArchitectureView specs={snapshot?.specs} />}
         </main>
       </div>

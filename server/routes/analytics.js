@@ -19,11 +19,21 @@ function createAnalyticsRoutes({ store, simulatorManager, requireAuth }) {
     try {
       await simulatorManager.getSimulator(req.user.id);
       const rawMonths = await store.listMonthlySummaries(req.user.id);
+      const userProfile = req.user.profile || {};
+      const importPerKwh =
+        userProfile.tariffImportPerKwh !== undefined && Number.isFinite(Number(userProfile.tariffImportPerKwh))
+          ? Number(userProfile.tariffImportPerKwh)
+          : SYSTEM_SPECS.tariffImportPerKwh;
+      const exportPerKwh =
+        userProfile.tariffExportPerKwh !== undefined && Number.isFinite(Number(userProfile.tariffExportPerKwh))
+          ? Number(userProfile.tariffExportPerKwh)
+          : SYSTEM_SPECS.tariffExportPerKwh;
+
       const months = rawMonths.map((m) => {
         const selfConsumedKwh = Math.max(0, m.totalGeneration - m.gridExport);
-        const directSavingsInr = Number((selfConsumedKwh * SYSTEM_SPECS.tariffImportPerKwh).toFixed(2));
-        const exportCreditInr = Number((m.gridExport * SYSTEM_SPECS.tariffExportPerKwh).toFixed(2));
-        const gridBillInr = Number((m.gridImport * SYSTEM_SPECS.tariffImportPerKwh).toFixed(2));
+        const directSavingsInr = Number((selfConsumedKwh * importPerKwh).toFixed(2));
+        const exportCreditInr = Number((m.gridExport * exportPerKwh).toFixed(2));
+        const gridBillInr = Number((m.gridImport * importPerKwh).toFixed(2));
         const totalBenefitInr = Number((directSavingsInr + exportCreditInr).toFixed(2));
         const co2AvoidedKg = Number((m.totalGeneration * SYSTEM_SPECS.gridEmissionFactorKgPerKwh).toFixed(1));
         return {
@@ -51,8 +61,8 @@ function createAnalyticsRoutes({ store, simulatorManager, requireAuth }) {
         months,
         totals,
         tariffs: {
-          importPerKwh: SYSTEM_SPECS.tariffImportPerKwh,
-          exportPerKwh: SYSTEM_SPECS.tariffExportPerKwh,
+          importPerKwh,
+          exportPerKwh,
           emissionFactorKgPerKwh: SYSTEM_SPECS.gridEmissionFactorKgPerKwh,
         },
       });

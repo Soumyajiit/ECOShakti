@@ -63,6 +63,28 @@ export function AuthProvider({ children }) {
     return res.user;
   }, []);
 
+  const updateProfile = useCallback(async (updates) => {
+    const res = await apiRequest('/api/auth/profile', {
+      method: 'PATCH',
+      body: updates,
+    });
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const changePassword = useCallback(async ({ currentPassword, newPassword }) => {
+    return apiRequest('/api/auth/password', {
+      method: 'PATCH',
+      body: { currentPassword, newPassword },
+    });
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    const res = await apiRequest('/api/auth/me');
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -72,6 +94,9 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateProfile,
+        changePassword,
+        refreshUser,
       }}
     >
       {children}

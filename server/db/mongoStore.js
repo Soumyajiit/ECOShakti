@@ -100,41 +100,85 @@ class MongoStore {
     await mongoose.disconnect();
   }
 
+  _mapUserDoc(doc, includePasswordHash = false) {
+    if (!doc) return null;
+    const p = doc.profile || {};
+    const mapped = {
+      id: doc._id.toString(),
+      name: doc.name,
+      email: doc.email,
+      role: doc.role || 'operator',
+      createdAt: doc.createdAt?.toISOString(),
+      profile: {
+        siteName: p.siteName || 'ECOShakti Rooftop Microgrid',
+        locationName: p.locationName || 'Bhadla Solar Park, Rajasthan',
+        pvRatedWatts: Number(p.pvRatedWatts || 4000),
+        batteryCapacityWh: Number(p.batteryCapacityWh || 10000),
+        batteryMinSoc: Number(p.batteryMinSoc || 10),
+        inverterRatedVA: Number(p.inverterRatedVA || 5000),
+        tariffImportPerKwh: Number(p.tariffImportPerKwh ?? 6.5),
+        tariffExportPerKwh: Number(p.tariffExportPerKwh ?? 3.5),
+      },
+    };
+    if (includePasswordHash) {
+      mapped.passwordHash = doc.password;
+    }
+    return mapped;
+  }
+
   async findUserByEmail(email) {
     const doc = await User.findOne({ email: email.toLowerCase() }).select('+password');
-    if (!doc) return null;
-    return {
-      id: doc._id.toString(),
-      name: doc.name,
-      email: doc.email,
-      passwordHash: doc.password,
-      role: doc.role || 'operator',
-      createdAt: doc.createdAt?.toISOString(),
-    };
+    return this._mapUserDoc(doc, true);
   }
 
-  async findUserById(id) {
+  async findUserById(id, { includePasswordHash = false } = {}) {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await User.findById(id);
-    if (!doc) return null;
-    return {
-      id: doc._id.toString(),
-      name: doc.name,
-      email: doc.email,
-      role: doc.role || 'operator',
-      createdAt: doc.createdAt?.toISOString(),
-    };
+    const query = User.findById(id);
+    const doc = includePasswordHash ? await query.select('+password') : await query;
+    return this._mapUserDoc(doc, includePasswordHash);
   }
 
-  async createUser({ name, email, passwordHash, role = 'operator' }) {
-    const doc = await User.create({ name, email: email.toLowerCase(), password: passwordHash, role });
-    return {
-      id: doc._id.toString(),
-      name: doc.name,
-      email: doc.email,
-      role: doc.role,
-      createdAt: doc.createdAt?.toISOString(),
+  async createUser({ name, email, passwordHash, role = 'operator', profile = {} }) {
+    const p = {
+      siteName: profile.siteName || `${name.split(' ')[0]}'s Rooftop Microgrid`,
+      locationName: profile.locationName || 'Bhadla Solar Park, Rajasthan',
+      pvRatedWatts: Number(profile.pvRatedWatts || 4000),
+      batteryCapacityWh: Number(profile.batteryCapacityWh || 10000),
+      batteryMinSoc: Number(profile.batteryMinSoc || 10),
+      inverterRatedVA: Number(profile.inverterRatedVA || 5000),
+      tariffImportPerKwh: Number(profile.tariffImportPerKwh ?? 6.5),
+      tariffExportPerKwh: Number(profile.tariffExportPerKwh ?? 3.5),
     };
+    const doc = await User.create({ name, email: email.toLowerCase(), password: passwordHash, role, profile: p });
+    return this._mapUserDoc(doc, false);
+  }
+
+  async updateUserProfile(id, updates) {
+    if (!mongoose.Types.ObjectId.isValid(id)) return null;
+    const setFields = {};
+    if (updates.name !== undefined) setFields.name = updates.name;
+    for (const key of [
+      'siteName',
+      'locationName',
+      'pvRatedWatts',
+      'batteryCapacityWh',
+      'batteryMinSoc',
+      'inverterRatedVA',
+      'tariffImportPerKwh',
+      'tariffExportPerKwh',
+    ]) {
+      if (updates[key] !== undefined) {
+        setFields[`profile.${key}`] = updates[key];
+      }
+    }
+    const doc = await User.findByIdAndUpdate(id, { $set: setFields }, { new: true });
+    return this._mapUserDoc(doc, false);
+  }
+
+  async updateUserPassword(id, passwordHash) {
+    if (!mongoose.Types.ObjectId.isValid(id)) return false;
+    const res = await User.updateOne({ _id: id }, { $set: { password: passwordHash } });
+    return res.matchedCount > 0;
   }
 
   async listAppliances(userId) {

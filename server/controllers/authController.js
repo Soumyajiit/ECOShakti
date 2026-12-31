@@ -1,5 +1,10 @@
 const bcrypt = require('bcryptjs');
-const { validateRegisterInput, validateLoginInput } = require('../utils/validators');
+const {
+  validateRegisterInput,
+  validateLoginInput,
+  validateProfileInput,
+  validatePasswordChangeInput,
+} = require('../utils/validators');
 const { signAccessToken } = require('../middleware/auth');
 
 const DEFAULT_APPLIANCES = [
@@ -19,7 +24,26 @@ async function seedUserAppliancesIfEmpty(store, userId) {
   }
 }
 
-function createAuthController(store, config) {
+function sanitizeUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    profile: user.profile || {
+      siteName: 'ECOShakti Rooftop Microgrid',
+      locationName: 'Bhadla Solar Park, Rajasthan',
+      pvRatedWatts: 4000,
+      batteryCapacityWh: 10000,
+      batteryMinSoc: 10,
+      inverterRatedVA: 5000,
+      tariffImportPerKwh: 6.5,
+      tariffExportPerKwh: 3.5,
+    },
+  };
+}
+
+function createAuthController(store, config, simulatorManager = null) {
   async function register(req, res, next) {
     try {
       const { error, value } = validateRegisterInput(req.body);
@@ -45,7 +69,7 @@ function createAuthController(store, config) {
       const token = signAccessToken(user, config);
       return res.status(201).json({
         token,
-        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        user: sanitizeUser(user),
       });
     } catch (err) {
       return next(err);
@@ -74,7 +98,7 @@ function createAuthController(store, config) {
       const token = signAccessToken(user, config);
       return res.json({
         token,
-        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        user: sanitizeUser(user),
       });
     } catch (err) {
       return next(err);
@@ -82,17 +106,64 @@ function createAuthController(store, config) {
   }
 
   async function me(req, res) {
-    return res.json({
-      user: {
-        id: req.user.id,
-        name: req.user.name,
-        email: req.user.email,
-        role: req.user.role,
-      },
-    });
+    return res.json({ user: sanitizeUser(req.user) });
   }
 
-  return { register, login, me };
+  async function getProfile(req, res) {
+    return res.json({ user: sanitizeUser(req.user) });
+  }
+
+  async function updateProfile(req, res, next) {
+    try {
+      const { error, value } = validateProfileInput(req.body);
+      if (error) {
+        return res.status(400).json({ msg: error });
+      }
+
+      const updated = await store.updateUserProfile(req.user.id, value);
+      if (!updated) {
+        return res.status(404).json({ msg: 'User account not found.' });
+      }
+
+      if (simulatorManager && simulatorManager.simulators?.has(req.user.id)) {
+        const sim = simulatorManager.simulators.get(req.user.id);
+        sim.applySpecs(updated.profile);
+        await sim.tick({ force: true }).catch(() => null);
+      }
+
+      return res.json({ user: sanitizeUser(updated) });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function changePassword(req, res, next) {
+    try {
+      const { error, value } = validatePasswordChangeInput(req.body);
+      if (error) {
+        return res.status(400).json({ msg: error });
+      }
+
+      const user = await store.findUserById(req.user.id, { includePasswordHash: true });
+      if (!user || !user.passwordHash) {
+        return res.status(404).json({ msg: 'User account not found.' });
+      }
+
+      const isMatch = await bcrypt.compare(value.currentPassword, user.passwordHash);
+      if (!isMatch) {
+        return res.status(401).json({ msg: 'Current password is incorrect.' });
+      }
+
+      const passwordHash = await bcrypt.hash(value.newPassword, 12);
+      await store.updateUserPassword(req.user.id, passwordHash);
+
+      return res.json({ msg: 'Password updated successfully.' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  return { register, login, me, getProfile, updateProfile, changePassword };
 }
 
-module.exports = { createAuthController, seedUserAppliancesIfEmpty, DEFAULT_APPLIANCES };
+module.exports = { createAuthController, seedUserAppliancesIfEmpty, DEFAULT_APPLIANCES, sanitizeUser };

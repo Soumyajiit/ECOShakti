@@ -64,13 +64,44 @@ function getLocalDateString(date = new Date()) {
   return getIstClockParts(date).dateStr;
 }
 
+function buildSpecs(profile = {}) {
+  const pvRatedWatts = Number(profile.pvRatedWatts) || SYSTEM_SPECS.pvRatedWatts;
+  const batteryCapacityWh = Number(profile.batteryCapacityWh) || SYSTEM_SPECS.batteryCapacityWh;
+  const batteryMinSoc = Number(profile.batteryMinSoc) || SYSTEM_SPECS.batteryMinSoc;
+  const inverterRatedVA = Number(profile.inverterRatedVA) || SYSTEM_SPECS.inverterRatedVA;
+  const tariffImportPerKwh =
+    profile.tariffImportPerKwh !== undefined && Number.isFinite(Number(profile.tariffImportPerKwh))
+      ? Number(profile.tariffImportPerKwh)
+      : SYSTEM_SPECS.tariffImportPerKwh;
+  const tariffExportPerKwh =
+    profile.tariffExportPerKwh !== undefined && Number.isFinite(Number(profile.tariffExportPerKwh))
+      ? Number(profile.tariffExportPerKwh)
+      : SYSTEM_SPECS.tariffExportPerKwh;
+
+  return {
+    ...SYSTEM_SPECS,
+    siteName: profile.siteName || SYSTEM_SPECS.siteName,
+    locationName: profile.locationName || 'Bhadla Solar Park, Rajasthan',
+    pvRatedWatts,
+    stringRatedWatts: Math.round(pvRatedWatts / 2),
+    batteryCapacityWh,
+    batteryMinSoc,
+    batteryMaxChargeW: Math.round(batteryCapacityWh * 0.3),
+    batteryMaxDischargeW: Math.round(batteryCapacityWh * 0.35),
+    inverterRatedVA,
+    tariffImportPerKwh,
+    tariffExportPerKwh,
+  };
+}
+
 class MicrogridSimulator extends EventEmitter {
-  constructor({ store, userId = null, tickIntervalMs = 2000, indiaSolarService = null } = {}) {
+  constructor({ store, userId = null, tickIntervalMs = 2000, indiaSolarService = null, specs = null } = {}) {
     super();
     this.store = store;
     this.userId = userId;
     this.tickIntervalMs = tickIntervalMs;
     this.indiaSolarService = indiaSolarService;
+    this.specs = buildSpecs(specs || {});
     this.indiaTelemetry = null;
     this.timer = null;
     this._tickPromise = null;
@@ -94,6 +125,14 @@ class MicrogridSimulator extends EventEmitter {
       peakGenerationW: 0,
     };
     this.lastSpikeLoggedAt = 0;
+  }
+
+  applySpecs(profile = {}) {
+    this.specs = buildSpecs(profile);
+    if (this.batterySoc < this.specs.batteryMinSoc) {
+      this.batterySoc = this.specs.batteryMinSoc;
+    }
+    return this.specs;
   }
 
   computeSolarState({
@@ -186,7 +225,7 @@ class MicrogridSimulator extends EventEmitter {
     const panelTempC = ambientTempC + 27 * Math.min(1, effectiveRatio);
     const thermalDerate = Math.max(0.75, 1 - Math.max(0, panelTempC - 25) * 0.004);
 
-    const idealStringW = SYSTEM_SPECS.stringRatedWatts * effectiveRatio * thermalDerate;
+    const idealStringW = this.specs.stringRatedWatts * effectiveRatio * thermalDerate;
     const stringA_W = Math.round(idealStringW);
     const stringB_W = Math.round(
       faultCode === 'pv_soiling_fault' ? idealStringW * 0.38 : idealStringW * 0.99
@@ -196,7 +235,7 @@ class MicrogridSimulator extends EventEmitter {
     const pvVoltageV = dcPowerW > 20 ? Number((345 + 38 * effectiveRatio - (panelTempC - 25) * 0.35).toFixed(1)) : 0;
     const pvCurrentA = pvVoltageV > 0 ? Number((dcPowerW / pvVoltageV).toFixed(2)) : 0;
 
-    const loadFactor = dcPowerW / SYSTEM_SPECS.pvRatedWatts;
+    const loadFactor = dcPowerW / this.specs.pvRatedWatts;
     const baseEfficiency = dcPowerW > 30 ? 0.92 + 0.048 * Math.min(1, loadFactor * 2.2) : 0;
     const thermalThrottle = faultCode === 'inverter_overtemp' ? 0.56 : 1.0;
     const acGenerationW = Math.round(dcPowerW * baseEfficiency * thermalThrottle);
@@ -258,13 +297,13 @@ class MicrogridSimulator extends EventEmitter {
     const totalLoadW = expectedLoadW + phantomSpikeW;
 
     const dtHours = Math.max(0, dtMinutes / 60);
-    const currentEnergyWh = (batterySoc / 100) * SYSTEM_SPECS.batteryCapacityWh;
-    const minEnergyWh = (SYSTEM_SPECS.batteryMinSoc / 100) * SYSTEM_SPECS.batteryCapacityWh;
-    const maxEnergyWh = SYSTEM_SPECS.batteryCapacityWh;
+    const currentEnergyWh = (batterySoc / 100) * this.specs.batteryCapacityWh;
+    const minEnergyWh = (this.specs.batteryMinSoc / 100) * this.specs.batteryCapacityWh;
+    const maxEnergyWh = this.specs.batteryCapacityWh;
 
     const bmsLimitW = faultCode === 'bms_cell_imbalance' ? 800 : null;
-    const maxChargeW = bmsLimitW || SYSTEM_SPECS.batteryMaxChargeW;
-    const maxDischargeW = bmsLimitW || SYSTEM_SPECS.batteryMaxDischargeW;
+    const maxChargeW = bmsLimitW || this.specs.batteryMaxChargeW;
+    const maxDischargeW = bmsLimitW || this.specs.batteryMaxDischargeW;
 
     const netSurplusW = solar.acGenerationW - totalLoadW;
     let batteryPowerW = 0;
@@ -294,18 +333,18 @@ class MicrogridSimulator extends EventEmitter {
       batteryStatus = batterySoc >= 99.5 ? 'Full' : 'Idle';
     }
 
-    const nextBatterySoc = Number(((nextEnergyWh / SYSTEM_SPECS.batteryCapacityWh) * 100).toFixed(1));
+    const nextBatterySoc = Number(((nextEnergyWh / this.specs.batteryCapacityWh) * 100).toFixed(1));
     const batteryVoltageV = Number((47.2 + (nextBatterySoc / 100) * 6.8 + (batteryPowerW / 3500) * 0.8).toFixed(2));
     const batteryTempC = Number(
       (solar.ambientTempC + (faultCode === 'bms_cell_imbalance' ? 11.5 : 3.2 + Math.abs(batteryPowerW) / 1400)).toFixed(1)
     );
 
     const gridVoltageV =
-      faultCode === 'grid_outage' ? 0 : Number((SYSTEM_SPECS.gridNominalV + noise * 2.4).toFixed(1));
+      faultCode === 'grid_outage' ? 0 : Number((this.specs.gridNominalV + noise * 2.4).toFixed(1));
     const gridFreqHz =
-      faultCode === 'grid_outage' ? 0 : Number((SYSTEM_SPECS.gridNominalHz + noise * 0.05).toFixed(2));
+      faultCode === 'grid_outage' ? 0 : Number((this.specs.gridNominalHz + noise * 0.05).toFixed(2));
 
-    const expectedPvW = SYSTEM_SPECS.pvRatedWatts * (solar.sunlightPct / 100) * 0.85;
+    const expectedPvW = this.specs.pvRatedWatts * (solar.sunlightPct / 100) * 0.85;
     const isPvMalfunction = solar.sunlightPct > 15 && solar.acGenerationW < expectedPvW * 0.65;
     const isLoadSpike = phantomSpikeW > 0 || (expectedLoadW > 0 && totalLoadW > expectedLoadW * 1.25);
     const isAnomaly = faultCode !== 'none' || isPvMalfunction || isLoadSpike;
@@ -791,9 +830,9 @@ class MicrogridSimulator extends EventEmitter {
     const expKwh = Number((this.todayTotals.gridExportWh / 1000).toFixed(2));
     const selfConsumedKwh = Math.max(0, genKwh - expKwh);
     const savingsInr = Number(
-      (selfConsumedKwh * SYSTEM_SPECS.tariffImportPerKwh + expKwh * SYSTEM_SPECS.tariffExportPerKwh).toFixed(2)
+      (selfConsumedKwh * this.specs.tariffImportPerKwh + expKwh * this.specs.tariffExportPerKwh).toFixed(2)
     );
-    const co2AvoidedKg = Number((genKwh * SYSTEM_SPECS.gridEmissionFactorKgPerKwh).toFixed(2));
+    const co2AvoidedKg = Number((genKwh * this.specs.gridEmissionFactorKgPerKwh).toFixed(2));
 
     return {
       frame,
@@ -813,13 +852,13 @@ class MicrogridSimulator extends EventEmitter {
         savingsInr,
         co2AvoidedKg,
       },
-      specs: SYSTEM_SPECS,
+      specs: this.specs,
       indiaTelemetry: this.indiaTelemetry,
     };
   }
 
   async updateConfig({ weather, timeScale, faultCode, jumpToTime, isPaused }) {
-    if (weather && WEATHER_PROFILES[weather]) {
+    if (typeof weather === 'string' && Object.hasOwn(WEATHER_PROFILES, weather)) {
       this.weather = weather;
     }
     if (typeof timeScale === 'number' && [1, 60, 300, 1200].includes(timeScale)) {
@@ -828,7 +867,7 @@ class MicrogridSimulator extends EventEmitter {
     if (typeof isPaused === 'boolean') {
       this.isPaused = isPaused;
     }
-    if (faultCode && FAULT_SCENARIOS[faultCode]) {
+    if (typeof faultCode === 'string' && Object.hasOwn(FAULT_SCENARIOS, faultCode)) {
       const prevFault = this.faultCode;
       this.faultCode = faultCode;
       if (faultCode === 'none' && prevFault !== 'none') {
@@ -914,11 +953,13 @@ class SimulatorManager {
     }
 
     const initPromise = (async () => {
+      const user = await this.store.findUserById(userId).catch(() => null);
       const sim = new MicrogridSimulator({
         store: this.store,
         userId,
         tickIntervalMs: this.tickIntervalMs,
         indiaSolarService: this.indiaSolarService,
+        specs: user?.profile || null,
       });
       await sim.initializeHistoryIfEmpty();
       if (this.running) {

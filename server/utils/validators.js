@@ -90,9 +90,112 @@ function validateTelemetryEntry(body = {}) {
   };
 }
 
+function validateProfileInput(body = {}) {
+  const updates = {};
+
+  if (body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (name.length < 2 || name.length > 60) {
+      return { error: 'Full name must be between 2 and 60 characters.' };
+    }
+    updates.name = name;
+  }
+
+  if (body.siteName !== undefined) {
+    const siteName = typeof body.siteName === 'string' ? body.siteName.trim() : '';
+    if (siteName.length < 2 || siteName.length > 80) {
+      return { error: 'Site name must be between 2 and 80 characters.' };
+    }
+    updates.siteName = siteName;
+  }
+
+  if (body.locationName !== undefined) {
+    const locationName = typeof body.locationName === 'string' ? body.locationName.trim() : '';
+    if (locationName.length > 80) {
+      return { error: 'Location must be 80 characters or fewer.' };
+    }
+    updates.locationName = locationName || 'Bhadla Solar Park, Rajasthan';
+  }
+
+  if (body.pvRatedWatts !== undefined) {
+    const v = Number(body.pvRatedWatts);
+    if (!Number.isFinite(v) || v < 500 || v > 50000) {
+      return { error: 'PV array rating must be between 500 Wp and 50,000 Wp.' };
+    }
+    updates.pvRatedWatts = Math.round(v);
+  }
+
+  if (body.batteryCapacityWh !== undefined) {
+    const v = Number(body.batteryCapacityWh);
+    if (!Number.isFinite(v) || v < 1000 || v > 100000) {
+      return { error: 'Battery capacity must be between 1 kWh and 100 kWh.' };
+    }
+    updates.batteryCapacityWh = Math.round(v);
+  }
+
+  if (body.batteryMinSoc !== undefined) {
+    const v = Number(body.batteryMinSoc);
+    if (!Number.isFinite(v) || v < 5 || v > 50) {
+      return { error: 'Minimum battery reserve SoC must be between 5% and 50%.' };
+    }
+    updates.batteryMinSoc = Math.round(v);
+  }
+
+  if (body.inverterRatedVA !== undefined) {
+    const v = Number(body.inverterRatedVA);
+    if (!Number.isFinite(v) || v < 500 || v > 60000) {
+      return { error: 'Inverter rating must be between 500 VA and 60,000 VA.' };
+    }
+    updates.inverterRatedVA = Math.round(v);
+  }
+
+  if (body.tariffImportPerKwh !== undefined) {
+    const v = Number(body.tariffImportPerKwh);
+    if (!Number.isFinite(v) || v < 0.5 || v > 50) {
+      return { error: 'Import tariff must be between ₹0.50 and ₹50.00 per kWh.' };
+    }
+    updates.tariffImportPerKwh = Number(v.toFixed(2));
+  }
+
+  if (body.tariffExportPerKwh !== undefined) {
+    const v = Number(body.tariffExportPerKwh);
+    if (!Number.isFinite(v) || v < 0 || v > 50) {
+      return { error: 'Export tariff must be between ₹0.00 and ₹50.00 per kWh.' };
+    }
+    updates.tariffExportPerKwh = Number(v.toFixed(2));
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return { error: 'No valid profile fields provided.' };
+  }
+
+  return { value: updates };
+}
+
+function validatePasswordChangeInput(body = {}) {
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+  if (!currentPassword) {
+    return { error: 'Current password is required.' };
+  }
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    return { error: 'New password must be between 8 and 128 characters.' };
+  }
+  if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+    return { error: 'New password must contain at least one letter and one number.' };
+  }
+  if (newPassword === currentPassword) {
+    return { error: 'New password must be different from your current password.' };
+  }
+  return { value: { currentPassword, newPassword } };
+}
+
 module.exports = {
   validateRegisterInput,
   validateLoginInput,
   validateApplianceInput,
   validateTelemetryEntry,
+  validateProfileInput,
+  validatePasswordChangeInput,
 };

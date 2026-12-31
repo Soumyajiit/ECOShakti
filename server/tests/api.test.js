@@ -323,3 +323,135 @@ test('concurrent fault ticks never create cloned unacknowledged alerts', async (
     await ctx.close();
   }
 });
+
+test('per-user profile updates specs, tariffs, and simulator in isolation', async () => {
+  const ctx = await startTestServer();
+  try {
+    const regA = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Riya Das', email: 'riya@example.com', password: 'RiyaSolar2026' }),
+    }).then((r) => r.json());
+
+    const regB = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Arjun Roy', email: 'arjun@example.com', password: 'ArjunSolar2026' }),
+    }).then((r) => r.json());
+
+    const headersA = { 'Content-Type': 'application/json', Authorization: `Bearer ${regA.token}` };
+    const headersB = { 'Content-Type': 'application/json', Authorization: `Bearer ${regB.token}` };
+
+    // Initialize both simulators before profile update
+    await fetch(`${ctx.baseUrl}/api/telemetry/snapshot`, { headers: headersA });
+    await fetch(`${ctx.baseUrl}/api/telemetry/snapshot`, { headers: headersB });
+
+    const patchRes = await fetch(`${ctx.baseUrl}/api/auth/profile`, {
+      method: 'PATCH',
+      headers: headersA,
+      body: JSON.stringify({
+        name: 'Riya Sen',
+        siteName: 'Kolkata Rooftop Lab',
+        locationName: 'Kolkata, West Bengal',
+        pvRatedWatts: 8000,
+        batteryCapacityWh: 20000,
+        batteryMinSoc: 20,
+        inverterRatedVA: 10000,
+        tariffImportPerKwh: 8.2,
+        tariffExportPerKwh: 4.1,
+      }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patched = await patchRes.json();
+    assert.equal(patched.user.name, 'Riya Sen');
+    assert.equal(patched.user.profile.siteName, 'Kolkata Rooftop Lab');
+    assert.equal(patched.user.profile.pvRatedWatts, 8000);
+    assert.equal(patched.user.profile.batteryCapacityWh, 20000);
+    assert.equal(patched.user.profile.tariffImportPerKwh, 8.2);
+
+    const snapA = await fetch(`${ctx.baseUrl}/api/telemetry/snapshot`, { headers: headersA }).then((r) => r.json());
+    const snapB = await fetch(`${ctx.baseUrl}/api/telemetry/snapshot`, { headers: headersB }).then((r) => r.json());
+
+    assert.equal(snapA.specs.pvRatedWatts, 8000);
+    assert.equal(snapA.specs.batteryCapacityWh, 20000);
+    assert.equal(snapA.specs.batteryMinSoc, 20);
+    assert.equal(snapA.specs.siteName, 'Kolkata Rooftop Lab');
+    assert.equal(snapB.specs.pvRatedWatts, 4000);
+    assert.equal(snapB.specs.batteryCapacityWh, 10000);
+
+    const econA = await fetch(`${ctx.baseUrl}/api/analytics/economy`, { headers: headersA }).then((r) => r.json());
+    const econB = await fetch(`${ctx.baseUrl}/api/analytics/economy`, { headers: headersB }).then((r) => r.json());
+    assert.equal(econA.tariffs.importPerKwh, 8.2);
+    assert.equal(econA.tariffs.exportPerKwh, 4.1);
+    assert.equal(econB.tariffs.importPerKwh, 6.5);
+    assert.equal(econB.tariffs.exportPerKwh, 3.5);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('password change validates current password and updates login credentials', async () => {
+  const ctx = await startTestServer();
+  try {
+    const reg = await fetch(`${ctx.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Pass Tester', email: 'pwtest@example.com', password: 'OldPassword123' }),
+    }).then((r) => r.json());
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+
+    const wrongRes = await fetch(`${ctx.baseUrl}/api/auth/password`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ currentPassword: 'WrongPassword1', newPassword: 'NewPassword456' }),
+    });
+    assert.equal(wrongRes.status, 401);
+
+    const okRes = await fetch(`${ctx.baseUrl}/api/auth/password`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ currentPassword: 'OldPassword123', newPassword: 'NewPassword456' }),
+    });
+    assert.equal(okRes.status, 200);
+
+    const oldLogin = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'pwtest@example.com', password: 'OldPassword123' }),
+    });
+    assert.equal(oldLogin.status, 401);
+
+    const newLogin = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'pwtest@example.com', password: 'NewPassword456' }),
+    });
+    assert.equal(newLogin.status, 200);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('simulator updateConfig safely ignores prototype keys', async () => {
+  const ctx = await startTestServer();
+  try {
+    const login = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'demo@ecoshakti.local', password: 'EcoDemo2026!' }),
+    }).then((r) => r.json());
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` };
+
+    const res = await fetch(`${ctx.baseUrl}/api/telemetry/simulator`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ weather: 'constructor', faultCode: 'toString' }),
+    });
+    assert.equal(res.status, 200);
+    const snap = await res.json();
+    assert.equal(snap.config.weather, 'clear');
+    assert.equal(snap.config.faultCode, 'none');
+  } finally {
+    await ctx.close();
+  }
+});

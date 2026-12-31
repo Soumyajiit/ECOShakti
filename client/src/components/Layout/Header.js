@@ -5,6 +5,7 @@ export default function Header({
   onMenuClick,
   onLogout,
   onNotificationClick,
+  onProfileClick,
   unreadCount,
   user,
   searchQuery,
@@ -58,13 +59,19 @@ export default function Header({
             {unreadCount > 0 && <span className="notification-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
           </button>
 
-          <div className="user-menu" title={user?.email || 'Operator'}>
+          <button
+            type="button"
+            className="user-menu user-menu-btn"
+            onClick={onProfileClick}
+            title={`Open profile settings (${user?.email || 'Operator'})`}
+            aria-label="Open profile settings"
+          >
             <div className="user-avatar-initials">{initials}</div>
             <div className="user-meta">
               <span className="user-name">{user?.name || 'Operator'}</span>
               <span className="user-role">{user?.role || 'operator'}</span>
             </div>
-          </div>
+          </button>
 
           <button type="button" onClick={onLogout} className="logout-button" title="Sign Out" aria-label="Sign Out">
             <LogOut size={19} />

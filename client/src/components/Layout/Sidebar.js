@@ -1,19 +1,23 @@
 import React from 'react';
-import { LayoutDashboard, History, BarChart3, PlugZap, Cpu, Sun, Radio } from 'lucide-react';
+import { LayoutDashboard, History, BarChart3, PlugZap, Cpu, Sun, Radio, UserCog } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Live Monitor', icon: LayoutDashboard },
   { id: 'appliances', label: 'Appliances', icon: PlugZap },
   { id: 'history', label: '7-Day History', icon: History },
   { id: 'economy', label: 'Economy & CO₂', icon: BarChart3 },
+  { id: 'profile', label: 'Profile & System', icon: UserCog },
   { id: 'about', label: 'Architecture', icon: Cpu },
 ];
 
-export default function Sidebar({ isOpen, onClose, activeView, setActiveView, simConfig, connectionState }) {
+export default function Sidebar({ isOpen, onClose, activeView, setActiveView, simConfig, connectionState, user }) {
   const handleSelect = (id) => {
     setActiveView(id);
     onClose?.();
   };
+
+  const pvKw = ((Number(user?.profile?.pvRatedWatts) || 4000) / 1000).toFixed(1);
+  const battKwh = ((Number(user?.profile?.batteryCapacityWh) || 10000) / 1000).toFixed(1);
 
   return (
     <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
@@ -23,7 +27,7 @@ export default function Sidebar({ isOpen, onClose, activeView, setActiveView, si
         </div>
         <div>
           <h1 className="sidebar-title">ECOSHAKTI</h1>
-          <span className="sidebar-subtitle">4.0 kWp · 10 kWh BESS</span>
+          <span className="sidebar-subtitle">{pvKw} kWp · {battKwh} kWh BESS</span>
         </div>
       </div>
 
