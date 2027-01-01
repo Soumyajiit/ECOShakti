@@ -201,12 +201,25 @@ function ProtectedDashboard({ theme, onToggleTheme }) {
 }
 
 function AppRoutes({ theme, onToggleTheme }) {
-  const { isAuthenticated, authLoading } = useAuth();
+  const { isAuthenticated, authLoading, authSlow, logout } = useAuth();
 
   if (authLoading) {
     return (
       <div className="auth-container">
-        <div className="loading-card">Verifying secure operator session...</div>
+        <div className="loading-card">
+          <div className="loading-spinner" aria-hidden="true" />
+          <p className="loading-title">Verifying operator session...</p>
+          {authSlow && (
+            <>
+              <p className="loading-sub">
+                Waking up the cloud backend (free tier can take 15&ndash;45s after idle).
+              </p>
+              <button type="button" className="export-btn" onClick={logout}>
+                Continue to Sign In
+              </button>
+            </>
+          )}
+        </div>
       </div>
     );
   }

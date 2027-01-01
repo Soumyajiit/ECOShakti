@@ -6,10 +6,13 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authSlow, setAuthSlow] = useState(false);
 
   const logout = useCallback(() => {
     setStoredToken(null);
     setUser(null);
+    setAuthLoading(false);
+    setAuthSlow(false);
   }, []);
 
   useEffect(() => {
@@ -19,6 +22,10 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    const slowTimer = setTimeout(() => {
+      if (active) setAuthSlow(true);
+    }, 3500);
+
     async function verifySession() {
       const token = getStoredToken();
       if (!token) {
@@ -26,18 +33,25 @@ export function AuthProvider({ children }) {
         return;
       }
       try {
-        const res = await apiRequest('/api/auth/me', { token });
+        const res = await apiRequest('/api/auth/me', { token, timeoutMs: 12000 });
         if (active) setUser(res.user);
-      } catch {
-        setStoredToken(null);
+      } catch (err) {
+        if (err?.status === 401 || err?.status === 403 || !err?.code) {
+          setStoredToken(null);
+        }
         if (active) setUser(null);
       } finally {
-        if (active) setAuthLoading(false);
+        clearTimeout(slowTimer);
+        if (active) {
+          setAuthSlow(false);
+          setAuthLoading(false);
+        }
       }
     }
     verifySession();
     return () => {
       active = false;
+      clearTimeout(slowTimer);
     };
   }, []);
 
@@ -102,6 +116,7 @@ export function AuthProvider({ children }) {
         user,
         isAuthenticated: Boolean(user),
         authLoading,
+        authSlow,
         login,
         register,
         loginWithGoogle,

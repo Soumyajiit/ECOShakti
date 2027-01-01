@@ -946,7 +946,38 @@ input:checked + .slider:before { transform: translateX(20px); }
   max-width: 26rem;
 }
 
-.loading-card { text-align: center; font-weight: 600; color: var(--text-secondary); }
+.loading-card {
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+.loading-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--accent-orange);
+  animation: spinLoader 0.75s linear infinite;
+}
+@keyframes spinLoader {
+  to { transform: rotate(360deg); }
+}
+.loading-title {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+.loading-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  max-width: 30ch;
+}
 
 .auth-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.75rem; }
 .auth-logo-badge {
