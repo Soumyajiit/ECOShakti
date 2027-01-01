@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { CalendarDays, Sun, Zap, ArrowLeftRight } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { CalendarDays, Search } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 
 function parseLocalDate(dateStr) {
@@ -38,6 +38,7 @@ export default function HistoryView() {
   const [days, setDays] = useState([]);
   const [selectedDate, setSelectedDate] = useState('');
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -56,8 +57,35 @@ export default function HistoryView() {
     };
   }, []);
 
-  if (loading) return <div className="card">Loading 7-day microgrid history...</div>;
-  if (days.length === 0) return <div className="card">No historical daily summaries available yet.</div>;
+  const filteredDays = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return days;
+    return days.filter(
+      (d) =>
+        d.date.toLowerCase().includes(q) ||
+        String(d.weather || '').toLowerCase().includes(q) ||
+        String(d.notes || '').toLowerCase().includes(q)
+    );
+  }, [days, query]);
+
+  if (loading) {
+    return (
+      <div className="skeleton-stack" aria-label="Loading history">
+        <div className="skeleton sk-title" />
+        <div className="skeleton sk-panel" />
+        <div className="skeleton sk-table" />
+      </div>
+    );
+  }
+
+  if (days.length === 0) {
+    return (
+      <div className="panel-surface empty-panel">
+        <CalendarDays size={20} className="kpi-icon-muted" />
+        <p>No historical daily summaries available yet.</p>
+      </div>
+    );
+  }
 
   const selectedDay = days.find((d) => d.date === selectedDate) || days[0];
   const netEnergy = selectedDay.totalGeneration - selectedDay.totalConsumption;
@@ -65,7 +93,13 @@ export default function HistoryView() {
 
   return (
     <>
-      <h2 className="page-title">7-Day Performance History</h2>
+      <div className="page-header-row">
+        <div>
+          <h2 className="page-title">7-Day Performance History</h2>
+          <p className="page-subtitle">Daily solar generation, home demand, grid balance, and self-sufficiency breakdown</p>
+        </div>
+      </div>
+
       <div className="history-container">
         <div className="day-selector">
           {days.map((day) => {
@@ -84,62 +118,111 @@ export default function HistoryView() {
           })}
         </div>
 
-        <div className="day-details">
-          <div className="day-details-header">
-            <CalendarDays size={22} />
+        <div className="panel-surface day-details">
+          <div className="panel-head-row">
             <div>
-              <h3>
+              <h3 className="panel-title">
                 {parseLocalDate(selectedDay.date).toLocaleDateString('en-US', {
                   weekday: 'long',
                   month: 'long',
                   day: 'numeric',
                 })}
               </h3>
-              <span className="card-subtitle">Weather: {selectedDay.weather} · Peak: {selectedDay.peakGeneration} kW</span>
+              <span className="panel-sub">{selectedDay.weather} · Peak {selectedDay.peakGeneration} kW</span>
             </div>
+            <span className={`mono-chip ${netEnergy >= 0 ? 'ok' : 'warn'}`}>
+              {netEnergy >= 0 ? `+${netEnergy.toFixed(2)}` : netEnergy.toFixed(2)} kWh net
+            </span>
           </div>
 
           <div className="day-details-body">
-            <div className="day-stats">
-              <div className="stat-item">
-                <Sun size={20} className="orange-icon" />
-                <div>
-                  <span>Total Solar Generation</span>
-                  <strong>{selectedDay.totalGeneration} kWh</strong>
-                </div>
+            <div className="gauge-meta-list">
+              <div className="gauge-meta-row">
+                <span>Solar generation</span>
+                <strong>{selectedDay.totalGeneration} kWh</strong>
               </div>
-              <div className="stat-item">
-                <Zap size={20} className="blue-icon" />
-                <div>
-                  <span>Total Home Load</span>
-                  <strong>{selectedDay.totalConsumption} kWh</strong>
-                </div>
+              <div className="gauge-meta-row">
+                <span>Home load</span>
+                <strong>{selectedDay.totalConsumption} kWh</strong>
               </div>
-              <div className="stat-item">
-                <ArrowLeftRight size={20} className={netEnergy >= 0 ? 'green-icon' : 'red-icon'} />
-                <div>
-                  <span>Net Energy Balance</span>
-                  <strong className={netEnergy >= 0 ? 'positive' : 'negative'}>
-                    {netEnergy >= 0 ? `+${netEnergy.toFixed(2)}` : netEnergy.toFixed(2)} kWh
-                  </strong>
-                </div>
+              <div className="gauge-meta-row">
+                <span>Grid imported</span>
+                <strong>{selectedDay.gridImport} kWh</strong>
+              </div>
+              <div className="gauge-meta-row">
+                <span>Grid exported</span>
+                <strong>{selectedDay.gridExport} kWh</strong>
               </div>
             </div>
 
             <div className="day-chart">
-              <RingChart size={140} strokeWidth={12} percentage={selfSufficiency} color="#F97316" />
-              <h4>Energy Self-Sufficiency</h4>
-              <p>
-                Solar + BESS covered {Math.round(selfSufficiency)}% of load (Imported {selectedDay.gridImport} kWh · Exported {selectedDay.gridExport} kWh).
-              </p>
+              <RingChart size={132} strokeWidth={11} percentage={selfSufficiency} color="#F97316" />
+              <h4>Self-Sufficiency</h4>
+              <p>{selectedDay.notes}</p>
             </div>
-          </div>
-
-          <div className="day-details-footer">
-            <p><strong>Telemetry Summary:</strong> {selectedDay.notes}</p>
           </div>
         </div>
       </div>
+
+      <section className="panel-surface table-panel">
+        <div className="table-toolbar">
+          <h3 className="panel-title">Daily Ledger</h3>
+          <div className="table-search-wrap">
+            <Search size={14} className="table-search-icon" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter date or weather..."
+              className="table-search-input"
+              aria-label="Filter daily history"
+            />
+          </div>
+        </div>
+
+        <div className="table-scroll">
+          <table className="pro-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Weather</th>
+                <th className="num">Generated</th>
+                <th className="num">Consumed</th>
+                <th className="num">Imported</th>
+                <th className="num">Exported</th>
+                <th className="num">Self-Suff.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredDays.length > 0 ? (
+                filteredDays.map((day) => (
+                  <tr
+                    key={day.date}
+                    className={selectedDay.date === day.date ? 'is-selected' : ''}
+                    onClick={() => setSelectedDate(day.date)}
+                  >
+                    <td className="mono">{day.date}</td>
+                    <td>{day.weather}</td>
+                    <td className="num mono">{Number(day.totalGeneration).toFixed(2)} kWh</td>
+                    <td className="num mono">{Number(day.totalConsumption).toFixed(2)} kWh</td>
+                    <td className="num mono">{Number(day.gridImport).toFixed(2)} kWh</td>
+                    <td className="num mono">{Number(day.gridExport).toFixed(2)} kWh</td>
+                    <td className="num mono">
+                      <span className={`kpi-inline-status ${day.selfSufficiency >= 70 ? 'ok' : day.selfSufficiency >= 40 ? 'warn' : 'neutral'}`}>
+                        {Math.round(day.selfSufficiency ?? 0)}%
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="table-empty-cell">No matching days found for &ldquo;{query}&rdquo;.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </>
   );
 }

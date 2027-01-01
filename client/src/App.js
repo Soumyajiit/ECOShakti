@@ -190,7 +190,7 @@ function ProtectedDashboard({ theme, onToggleTheme }) {
             <ApplianceView searchQuery={searchQuery} onLoadChanged={reloadSnapshot} />
           )}
           {activeView === 'history' && <HistoryView />}
-          {activeView === 'economy' && <EconomyView />}
+          {activeView === 'economy' && <EconomyView theme={theme} />}
           {activeView === 'profile' && <ProfileView onProfileUpdated={reloadSnapshot} />}
           {activeView === 'about' && <ArchitectureView specs={snapshot?.specs} />}
           </div>
