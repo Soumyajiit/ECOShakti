@@ -8,6 +8,8 @@ import Sidebar from './components/Layout/Sidebar';
 import Header from './components/Layout/Header';
 import NotificationDrawer from './components/Layout/NotificationDrawer';
 import KpiGrid from './components/Dashboard/KpiGrid';
+import SystemHealthStrip from './components/Dashboard/SystemHealthStrip';
+import EnergyMixAndGauge from './components/Dashboard/EnergyMixAndGauge';
 import PowerFlowDiagram from './components/Dashboard/PowerFlowDiagram';
 import SimulatorControlBar from './components/Dashboard/SimulatorControlBar';
 import SmartAdvisorsDeck from './components/Dashboard/SmartAdvisorsDeck';
@@ -96,22 +98,40 @@ function ProtectedDashboard({ theme, onToggleTheme }) {
             <>
               <div className="page-header-row">
                 <div>
-                  <h2 className="page-title">Microgrid Live Monitor</h2>
+                  <h2 className="page-title">Live Monitor</h2>
                   <p className="page-subtitle">
                     {snapshot?.specs?.siteName || 'ECOShakti Rooftop Microgrid'} · Ambient {snapshot?.frame?.ambientTempC ?? '--'} °C · Panel {snapshot?.frame?.panelTempC ?? '--'} °C
                     {snapshot?.indiaTelemetry?.siteName
-                      ? ` · ${snapshot.indiaTelemetry.mode === 'modifier' ? 'India Baseline + Modifier' : 'Live India'}: ${snapshot.indiaTelemetry.siteName}${
+                      ? ` · ${snapshot.indiaTelemetry.siteName}${
                           snapshot.indiaTelemetry.meritRenewableMw
-                            ? ` (MERIT RE ${(snapshot.indiaTelemetry.meritRenewableMw / 1000).toFixed(1)} GW)`
+                            ? ` (MERIT ${(snapshot.indiaTelemetry.meritRenewableMw / 1000).toFixed(1)} GW)`
                             : ''
                         }`
                       : ''}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  className="export-btn"
+                  onClick={() => setActiveView('simulator')}
+                >
+                  Open Simulator Lab
+                </button>
               </div>
+
+              <SystemHealthStrip
+                frame={snapshot?.frame}
+                indiaTelemetry={snapshot?.indiaTelemetry}
+                connectionState={connectionState}
+              />
 
               <KpiGrid frame={snapshot?.frame} todaySummary={snapshot?.todaySummary} />
               <PowerFlowDiagram frame={snapshot?.frame} specs={snapshot?.specs} />
+              <EnergyMixAndGauge
+                frame={snapshot?.frame}
+                todaySummary={snapshot?.todaySummary}
+                specs={snapshot?.specs}
+              />
 
               <SmartAdvisorsDeck
                 snapshot={snapshot}
@@ -119,13 +139,45 @@ function ProtectedDashboard({ theme, onToggleTheme }) {
                 onLoadShed={reloadSnapshot}
               />
 
+              <TelemetryCharts series={series} theme={theme} />
+              <EventAndManualPanel
+                alerts={alerts}
+                searchQuery={searchQuery}
+                onLogManual={logManualReading}
+              />
+            </>
+          )}
+
+          {activeView === 'simulator' && (
+            <>
+              <div className="page-header-row">
+                <div>
+                  <h2 className="page-title">Simulator Lab</h2>
+                  <p className="page-subtitle">
+                    Inject weather profiles, time-of-day jumps, and hardware faults against your isolated digital twin.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="export-btn"
+                  onClick={() => setActiveView('dashboard')}
+                >
+                  Back to Live Monitor
+                </button>
+              </div>
+
+              <SystemHealthStrip
+                frame={snapshot?.frame}
+                indiaTelemetry={snapshot?.indiaTelemetry}
+                connectionState={connectionState}
+              />
               <SimulatorControlBar
                 config={snapshot?.config}
                 options={options}
                 onUpdate={updateSimulator}
                 onReset={resetSimulator}
               />
-              <TelemetryCharts series={series} theme={theme} />
+              <PowerFlowDiagram frame={snapshot?.frame} specs={snapshot?.specs} />
               <EventAndManualPanel
                 alerts={alerts}
                 searchQuery={searchQuery}

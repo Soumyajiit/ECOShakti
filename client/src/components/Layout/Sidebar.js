@@ -1,11 +1,12 @@
 import React from 'react';
-import { LayoutDashboard, History, BarChart3, PlugZap, Cpu, Sun, Radio, UserCog } from 'lucide-react';
+import { LayoutDashboard, History, BarChart3, PlugZap, Cpu, Sun, Radio, UserCog, SlidersHorizontal } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Live Monitor', icon: LayoutDashboard },
   { id: 'appliances', label: 'Appliances', icon: PlugZap },
   { id: 'history', label: '7-Day History', icon: History },
   { id: 'economy', label: 'Economy & CO₂', icon: BarChart3 },
+  { id: 'simulator', label: 'Simulator Lab', icon: SlidersHorizontal },
   { id: 'profile', label: 'Profile & System', icon: UserCog },
   { id: 'about', label: 'Architecture', icon: Cpu },
 ];

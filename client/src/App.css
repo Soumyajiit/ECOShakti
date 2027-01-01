@@ -2354,182 +2354,405 @@ input:checked + .slider:before { transform: translateX(20px); }
   background: rgba(148, 163, 184, 0.42);
 }
 
-/* --- FLOWY MOTION SYSTEM --- */
+/* --- INSTRUMENT-GRADE DESIGN SYSTEM (PASS 1) --- */
 
-/* 1. Breathing drifting solar aurora on Login & Register */
+/* Calm down flashy glow/shimmer/pulse animations */
+.stat-card-icon.orange,
+.flow-pill.islanded,
+.flow-node.hub.fault-node,
+.battery-bar-fill.is-charging {
+  animation: none !important;
+}
+.flow-pill.charging::after,
+.flow-pill.exporting::after,
+.flow-pill.discharging::after,
+.flow-pill.importing::after {
+  display: none !important;
+}
+.flow-node.active-solar,
+.flow-node.active-load,
+.flow-node.hub.fault-node {
+  background: var(--bg-muted);
+}
+.flow-node.hub.fault-node {
+  border-color: var(--accent-red);
+}
+.auth-container {
+  background: var(--bg-page);
+}
 .auth-container::before {
-  content: '';
-  position: absolute;
-  inset: -25%;
-  pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(circle at 22% 28%, rgba(249, 115, 22, 0.2), transparent 38%),
-    radial-gradient(circle at 76% 70%, rgba(37, 99, 235, 0.18), transparent 40%),
-    radial-gradient(circle at 52% 18%, rgba(22, 163, 74, 0.12), transparent 36%);
-  filter: blur(36px);
-  animation: auroraDrift 16s ease-in-out infinite alternate;
-  will-change: transform;
+  display: none;
 }
-[data-theme='dark'] .auth-container::before {
-  background:
-    radial-gradient(circle at 22% 28%, rgba(249, 115, 22, 0.24), transparent 40%),
-    radial-gradient(circle at 76% 70%, rgba(37, 99, 235, 0.24), transparent 42%),
-    radial-gradient(circle at 52% 18%, rgba(22, 163, 74, 0.14), transparent 38%);
+.nav-item:hover {
+  transform: none;
 }
-.auth-container > .auth-card,
-.auth-container > .loading-card {
-  position: relative;
-  z-index: 1;
-  animation: cardFloatIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+.nav-item.active::before {
+  box-shadow: none;
 }
 
-@keyframes auroraDrift {
-  0% {
-    transform: translate3d(-3%, -2%, 0) scale(1) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(2%, 3%, 0) scale(1.06) rotate(4deg);
-  }
-  100% {
-    transform: translate3d(4%, -2%, 0) scale(1.02) rotate(-3deg);
-  }
+/* Remove thick 4px left stripes in favor of crisp hairline borders */
+.reserve-advisory-card,
+.reserve-advisory-card.risk-moderate,
+.reserve-advisory-card.risk-high,
+.survival-card,
+.survival-card.status-caution,
+.survival-card.status-critical,
+.cleaning-card,
+.cleaning-card.verdict-clean_now,
+.cleaning-card.verdict-wait_for_rain,
+.cleaning-card.verdict-monitor {
+  border-left: 1px solid var(--border-color);
 }
 
-@keyframes cardFloatIn {
-  from {
-    opacity: 0;
-    transform: translateY(22px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+/* Subtle, fast view transitions */
+.view-transition {
+  animation: viewFadeQuick 0.18s ease-out;
+}
+@keyframes viewFadeQuick {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
 }
 
-/* 2. Staggered cascade entry on KPI cards */
-.stat-cards-grid .stat-card {
-  animation: kpiCascade 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.stat-cards-grid .stat-card:nth-child(1) { animation-delay: 0ms; }
-.stat-cards-grid .stat-card:nth-child(2) { animation-delay: 95ms; }
-.stat-cards-grid .stat-card:nth-child(3) { animation-delay: 190ms; }
-.stat-cards-grid .stat-card:nth-child(4) { animation-delay: 285ms; }
-
-@keyframes kpiCascade {
-  from {
-    opacity: 0;
-    transform: translateY(22px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 3. Glowing energy orb sliding along active Power Flow beams */
-.flow-beam-line {
-  position: relative;
-  overflow: visible;
-}
-.flow-connector.flow-beam-active .flow-beam-line::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  transform: translate(-50%, -50%);
-  animation: energyOrbSlide 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-.flow-connector.flowing-orange .flow-beam-line::after {
-  background: #FB923C;
-  box-shadow: 0 0 8px 2px rgba(249, 115, 22, 0.7);
-}
-.flow-connector.flowing-blue .flow-beam-line::after {
-  background: #60A5FA;
-  box-shadow: 0 0 8px 2px rgba(37, 99, 235, 0.7);
-}
-
-@keyframes energyOrbSlide {
-  0% {
-    left: 0%;
-    opacity: 0;
-  }
-  15%, 85% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-
-.flow-node.hub {
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
-}
-.flow-node.hub:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1);
-}
-
-/* 4. Floating Notification Drawer & Mobile Sidebar backdrop spring */
 .notification-panel {
-  animation: drawerSpringIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: drawerFadeQuick 0.16s ease-out both;
   transform-origin: top right;
 }
 .sidebar-overlay {
-  animation: overlayFadeIn 0.3s ease both;
+  animation: overlayFadeIn 0.16s ease both;
 }
-
-@keyframes drawerSpringIn {
-  from {
-    opacity: 0;
-    transform: translateY(-14px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+@keyframes drawerFadeQuick {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes overlayFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-/* 5. Fluid button hover sheen & tactile press bounce */
 .submit-button,
 .auth-button {
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.22s ease;
-}
-.submit-button::after,
-.auth-button::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.34) 50%, transparent 80%);
-  transform: translateX(-120%);
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-.submit-button:hover::after,
-.auth-button:hover::after {
-  transform: translateX(120%);
+  transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 .submit-button:hover,
 .auth-button:hover {
-  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.34);
+  box-shadow: none;
 }
 .submit-button:active,
 .auth-button:active,
 .sim-btn:active,
 .theme-toggle-button:active,
 .export-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.985);
+}
+
+/* --- REFINED MINIMAL KPI CARDS --- */
+.stat-cards-grid .stat-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.6rem;
+  box-shadow: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.stat-cards-grid .stat-card:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--text-tertiary);
+}
+
+.kpi-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.kpi-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.kpi-icon-muted {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.kpi-value-row .stat-card-value {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+.kpi-unit {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.kpi-inline-status {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.16rem 0.45rem;
+  border-radius: 0.3rem;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+.kpi-inline-status.ok { color: #15803D; border-color: rgba(22, 163, 74, 0.3); background: var(--accent-green-soft); }
+.kpi-inline-status.warn { color: #B45309; border-color: rgba(217, 119, 6, 0.3); background: var(--accent-amber-soft); }
+.kpi-inline-status.danger { color: #B91C1C; border-color: rgba(220, 38, 38, 0.3); background: var(--accent-red-soft); }
+[data-theme='dark'] .kpi-inline-status.ok { color: #86EFAC; }
+[data-theme='dark'] .kpi-inline-status.warn { color: #FCD34D; }
+[data-theme='dark'] .kpi-inline-status.danger { color: #FCA5A5; }
+
+.kpi-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.kpi-mono-tag {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.71rem;
+  color: var(--text-tertiary);
+}
+
+/* --- SYSTEM HEALTH DIAGNOSTICS STRIP --- */
+.health-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.65rem 1rem;
+  margin-bottom: 1.15rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.6rem;
+}
+.health-strip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.76rem;
+}
+.health-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #16A34A;
+  flex-shrink: 0;
+}
+.health-dot.warn { background: #D97706; }
+.health-dot.fault { background: #DC2626; }
+.health-label {
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+.health-value {
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.73rem;
+}
+
+/* --- BATTERY RESERVE GAUGE & TODAY'S ENERGY MIX --- */
+.telemetry-split-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+@media (min-width: 960px) {
+  .telemetry-split-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.panel-surface {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.6rem;
+  padding: 1.1rem 1.2rem;
+}
+.panel-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+.panel-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.panel-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.mono-chip {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.55rem;
+  border-radius: 0.35rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.mono-chip.ok { color: #15803D; background: var(--accent-green-soft); border-color: rgba(22, 163, 74, 0.3); }
+.mono-chip.warn { color: #B45309; background: var(--accent-amber-soft); border-color: rgba(217, 119, 6, 0.3); }
+[data-theme='dark'] .mono-chip.ok { color: #86EFAC; }
+[data-theme='dark'] .mono-chip.warn { color: #FCD34D; }
+
+.gauge-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+}
+.soc-arc-svg {
+  width: 180px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.soc-arc-val {
+  fill: var(--text-primary);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 24px;
+  font-weight: 700;
+}
+.soc-arc-label {
+  fill: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.gauge-meta-list {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.gauge-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.gauge-meta-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.gauge-meta-row strong {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.mix-efficiency {
+  text-align: right;
+  line-height: 1.15;
+}
+.mix-efficiency strong {
+  display: block;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+.mix-efficiency span {
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mix-stacked-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+  margin: 0.5rem 0 1.1rem;
+  gap: 2px;
+}
+.mix-bar-seg {
+  height: 100%;
+  transition: width 0.45s ease;
+}
+
+.mix-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.mix-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  padding-bottom: 0.42rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.mix-legend-row.total-row {
+  border-bottom: none;
+  padding-bottom: 0;
+  padding-top: 0.15rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.mix-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mix-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.mix-legend-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.mix-legend-right strong {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+.mix-pct {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+  min-width: 34px;
+  text-align: right;
 }
 
 /* Accessibility: honor user reduced-motion preference */

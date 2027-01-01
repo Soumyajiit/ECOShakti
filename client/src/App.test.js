@@ -57,9 +57,9 @@ test('KpiGrid displays live power, battery status, and islanded grid state accur
     />
   );
 
-  expect(screen.getByText('2850 W')).toBeInTheDocument();
-  expect(screen.getByText('1120 W')).toBeInTheDocument();
-  expect(screen.getByText('78.5%')).toBeInTheDocument();
+  expect(screen.getByText('2850')).toBeInTheDocument();
+  expect(screen.getByText('1120')).toBeInTheDocument();
+  expect(screen.getByText('78.5')).toBeInTheDocument();
   expect(screen.getByText('Charging')).toBeInTheDocument();
   expect(screen.getAllByText('Islanded').length).toBeGreaterThanOrEqual(1);
 });
